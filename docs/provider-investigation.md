@@ -1,5 +1,44 @@
 # Provider investigation
 
+## Intermittent playback failures, November 30, 2026
+
+The player limited HLS playlist and segment requests to one retry. A local
+browser regression now starts real HLS video, returns HTTP 503 twice for a
+later segment, then restores that segment. With the original configuration,
+playback stopped around 1.7 seconds and displayed "This stream cannot be
+played. Try another server." With HLS.js's default retry policy, the third
+request succeeds and playback advances beyond four seconds without an alert.
+The fix removes the retry overrides. Fatal errors still follow the existing
+error and provider fallback paths. This establishes a failure mechanism for
+temporary outages, not proof of the cause of every reported live failure.
+
+Reproduce with `npx playwright test tests/player.spec.ts -g "HLS survives"`.
+The fixture is a small derivative of the existing CC0 flower video and needs
+no external service. Two existing error-display tests now select AniKoto
+explicitly so automatic provider fallback does not replace their expected
+error screen.
+
+Live browser checks loaded Tsukimichi episodes 1 and 6, Fate/Zero episodes
+1 and 2, and Konosuba 3: Bonus Stage episodes 1 and 2. Tsukimichi episode 1
+and the three additional episodes ran simultaneously at normal speed for
+193 seconds with no recorded fatal HLS error or HTTP failure. Tsukimichi
+episode 1 started this run at 18:20.
+Later seeks into the final 65 seconds of all four players continued for
+roughly 20 seconds, with decoded frames, readyState 4 and no fatal error.
+Earlier accelerated samples checked
+later playback positions on the initial three episodes; accelerated playback
+produced nonfatal buffer stalls and is not evidence of a normal-speed fault.
+Automatic API resolution selected AniKoto for Tsukimichi and Fate/Zero and
+Re:Anime for Bonus Stage, which AniKoto did not match.
+
+Validation: 54 player browser tests passed, 209 unit/server tests passed,
+two opt-in tests were skipped, and the production build passed. Seven of
+nine provider browser tests passed; two provider-settings tests failed on
+status-text expectations. Those settings assertions are outside this fix.
+The live checks did not reproduce an unforced fatal error. They do not
+establish uninterrupted full-episode playback, every provider/audio pair,
+or behavior in the packaged desktop application.
+
 ## mKissa direct integration, November 26, 2026
 
 ### Additional servers

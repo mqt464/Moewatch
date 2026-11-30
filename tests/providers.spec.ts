@@ -29,6 +29,36 @@ async function fixture(page: Page) {
   return requests;
 }
 
+test('automatic playback advances in priority order after media failure and stops when exhausted', async ({ page }) => {
+  await fixture(page);
+  await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ audio: 'dub', providerOrder: ['anikoto', 'miruro', 'reanime', 'anipm', 'gotaku', 'mkissa'] })));
+  const requests: PlaybackRequest[] = [];
+  await page.route('**/api/v1/playback', route => {
+    const request = route.request().postDataJSON() as PlaybackRequest;
+    requests.push(request);
+    if (request.provider !== 'auto' && request.provider !== 'miruro') return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'No matching audio' } } });
+    const provider = request.provider === 'auto' ? 'anikoto' : 'miruro';
+    return route.fulfill({ json: { provider, server: { id: 'main', name: 'Main', audio: 'dub' }, episode: 1, audio: 'dub', sources: [{ url: `/media/${provider}-broken`, type: 'webm' }], subtitles: [], attempts: [] } });
+  });
+  await page.goto('/watch/154587/1');
+  await expect.poll(() => requests.map(request => request.provider)).toEqual(['auto', 'miruro', 'reanime', 'anipm', 'gotaku', 'mkissa']);
+  expect(requests.every(request => request.audio === 'dub' && request.episode === 1)).toBe(true);
+  await expect(page.getByRole('alert')).toContainText('No playable source found');
+  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Provider', exact: true })).toHaveValue('auto');
+});
+
+for (const settings of [{ provider: 'miruro' }, { provider: 'auto', providerFallback: false }]) {
+  test(`media failure does not switch providers with ${JSON.stringify(settings)}`, async ({ page }) => {
+    const requests = await fixture(page);
+    await page.addInitScript(settings => localStorage.setItem('moewatch-settings-v1', JSON.stringify(settings)), settings);
+    await page.goto('/watch/154587/1');
+    await expect(page.getByRole('alert')).toContainText('cannot be played');
+    expect(requests).toHaveLength(1);
+    expect(requests[0].provider).toBe(settings.provider);
+  });
+}
+
 test('provider status reports configuration and limitations truthfully', async ({ page }) => {
   await fixture(page);
   await page.goto('/settings/playback');

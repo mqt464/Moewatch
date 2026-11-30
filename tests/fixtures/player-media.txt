@@ -1,3 +1,8 @@
 Player test media: player-flower.mp4 is the CC0 flower sample from MDN:
 https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4
 It is served with byte-range responses in player.spec.ts. No external network is required for browser tests.
+
+player-flower.m3u8, player-flower-init.mp4 and player-flower-0.m4s through
+player-flower-4.m4s are a 160x90 HLS derivative of that same CC0 sample.
+The HLS browser test returns two HTTP 503 responses for segment 3 after
+playback starts, then serves the segment and verifies playback continues.

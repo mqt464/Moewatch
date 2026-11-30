@@ -58,7 +58,10 @@ button, .button { transition: color var(--motion-fast), background var(--motion-
 .page-scene { view-transition-name: page; }
 .header { view-transition-name: navigation; }
 ::view-transition-old(root) { display: none; }
-::view-transition-new(root), ::view-transition-old(navigation), ::view-transition-new(navigation) { animation: none; mix-blend-mode: normal; }
+::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+::view-transition-old(navigation) { animation: page-exit var(--motion-fast) var(--ease-out) both; mix-blend-mode: plus-lighter; }
+::view-transition-new(navigation) { animation: navigation-enter var(--motion-fast) var(--ease-out) both; mix-blend-mode: plus-lighter; }
+@keyframes navigation-enter { from { opacity: 0; } to { opacity: 1; } }
 ::view-transition-group(page) { animation: none; }
 ::view-transition-old(page), ::view-transition-new(page) { height: auto; }
 ::view-transition-old(page) { animation: page-exit 110ms ease-out both; mix-blend-mode: normal; }

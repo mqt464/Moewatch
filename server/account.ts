@@ -256,17 +256,26 @@ export class AccountService {
     await this.assertAccount(request);
     const session = this.requireSession(request);
     const read = async () => {
-      const data = await this.graph<{ Media: { isFavourite: boolean; isFavouriteBlocked: boolean } | null }>(session,
-        'query ($id: Int!) { Media(id: $id, type: ANIME) { isFavourite isFavouriteBlocked } }', { id: mediaId }, signal, desired !== undefined);
-      if (!data.Media || typeof data.Media.isFavourite !== 'boolean' || typeof data.Media.isFavouriteBlocked !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid favourite state', 502);
-      return data.Media;
+      // Media.isFavourite can lag behind a successful toggle; read membership from the viewer's list.
+      for (let page = 1; page <= 100; page++) {
+        const data = await this.graph<{
+          Media: { isFavouriteBlocked: boolean } | null;
+          Viewer: { favourites: { anime: { nodes: { id: number }[]; pageInfo: { hasNextPage: boolean } } } };
+        }>(session, 'query FavouriteState($id: Int!, $page: Int!) { Media(id: $id, type: ANIME) { isFavouriteBlocked } Viewer { favourites { anime(page: $page, perPage: 50) { nodes { id } pageInfo { hasNextPage } } } } }', { id: mediaId, page }, signal, desired !== undefined);
+        const anime = data.Viewer?.favourites?.anime;
+        if (!data.Media || typeof data.Media.isFavouriteBlocked !== 'boolean' || !Array.isArray(anime?.nodes) || typeof anime.pageInfo?.hasNextPage !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid favourite state', 502);
+        const isFavourite = anime.nodes.some(item => item.id === mediaId);
+        if (isFavourite || !anime.pageInfo.hasNextPage) return { isFavourite, isFavouriteBlocked: data.Media.isFavouriteBlocked };
+      }
+      throw new ApiError('UPSTREAM_ERROR', 'AniList favourites exceeded the pagination limit', 502);
     };
     if (desired !== undefined && typeof desired !== 'boolean') throw new ApiError('INVALID_REQUEST', 'Expected a favourite boolean', 400);
     const current = await read();
     if (typeof desired !== 'boolean' || current.isFavourite === desired) return current;
     if (desired && current.isFavouriteBlocked) throw new ApiError('INVALID_REQUEST', 'This anime cannot be favourited on AniList', 400);
     await this.graph(session, 'mutation ($id: Int!) { ToggleFavourite(animeId: $id) { __typename } }', { id: mediaId }, signal);
-    return read();
+    // A successful mutation confirms the change; a follow-up read must not undo it.
+    return { ...current, isFavourite: desired };
   }
   async discussionQuery(request: IncomingMessage, query: string, variables: Record<string, unknown>, signal: AbortSignal) {
     const session = this.session(request);

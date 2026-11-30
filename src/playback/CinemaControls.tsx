@@ -140,7 +140,8 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
         try { video.webkitExitFullscreen(); } catch { /* The browser may already have dismissed the player. */ }
       }
       video.controls = false;
-      if (document.fullscreenElement === video || document.fullscreenElement === root) void document.exitFullscreen().catch(() => {});
+      // The watch container stays fullscreen while an episode or source changes.
+      if (document.fullscreenElement === video) void document.exitFullscreen().catch(() => {});
       setFullscreenMode('inline');
     };
   }, [videoRef, sourceUrl]);

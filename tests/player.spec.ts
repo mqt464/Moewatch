@@ -4,7 +4,7 @@ import { curated } from '../src/catalog';
 import { readFileSync } from 'node:fs';
 import { emptyParty, type PartyStatus } from '../shared/watchparty';
 const media=readFileSync('tests/fixtures/player-flower.mp4');
-async function fixture(page:Page, options: { waitForMedia?: boolean; dub?: boolean; subtitles?: boolean; providerSkips?: { intro?: { start: number; end: number }; outro?: { start: number; end: number } }; skipUnavailable?: boolean; party?: boolean } = {}) {
+async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boolean; dub?: boolean; subtitles?: boolean; providerSkips?: { intro?: { start: number; end: number }; outro?: { start: number; end: number } }; skipUnavailable?: boolean; party?: boolean } = {}) {
  let party: PartyStatus = { ...emptyParty, enabled: true, room: 'fixture-room', self: '10', members: ['Mina', 'Alex', 'Sam', 'Rin', 'Yuki', 'Kai'].map((name,index) => ({ id: String(index + 10), name, avatar: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" fill="${['#4aaf74','#e4b37c','#8b83c9','#d58e9d','#7da6bf','#c59cba'][index]}"/><circle cx="15" cy="11" r="5" fill="#fff"/><path d="M5 30v-3a10 10 0 0 1 20 0v3" fill="#fff"/></svg>`) })) };
  if (options.party) await page.addInitScript(() => {
    Object.defineProperty(window, 'EventSource', { value: class {
@@ -33,12 +33,13 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; dub?: boole
  if(path.endsWith('/account')) return route.fulfill({json:{user:null,configured:false}});
  if(path.endsWith('/availability'))return route.fulfill({json:{animeId:154587,providers:[{provider:'anikoto',status:'available',episodes:[1,3].map(number=>({id:String(number),number,kind:'regular',audio:options.dub===false?['sub']:['sub','dub']}))}]}});
  if(path.endsWith('/servers'))return route.fulfill({json:{servers:[{id:'main',name:'Main',audio:'sub'},{id:'backup',name:'Backup',audio:'sub'}]}});
- if(path.endsWith('/playback'))return route.fulfill({json:{provider:'anikoto',server:{id:'main',name:'Main'},...options.providerSkips,sources:[{url:'/media/fixture.mp4',type:'mp4',quality:'1080p'},{url:'/media/second.mp4',type:'mp4',quality:'720p'}],subtitles:options.subtitles===false?[]:[{url:'/media/sub.vtt',format:'vtt',label:'English',language:'en'}],attempts:[]}});
+ if(path.endsWith('/playback'))return route.fulfill({json:{provider:'anikoto',server:{id:'main',name:'Main'},...options.providerSkips,sources:options.hls?[{url:'/media/player-flower.m3u8',type:'hls'}]:[{url:'/media/fixture.mp4',type:'mp4',quality:'1080p'},{url:'/media/second.mp4',type:'mp4',quality:'720p'}],subtitles:options.subtitles===false?[]:[{url:'/media/sub.vtt',format:'vtt',label:'English',language:'en'}],attempts:[]}});
  if(path.includes('/skip-times/'))return route.fulfill({json:options.skipUnavailable?{status:'unavailable'}:{status:'available',malId:52991,intro:{start:0,end:2},outro:{start:4,end:5}}});
  if(path.endsWith('/anime/154587'))return route.fulfill({json:{anime:curated[0]}});
  return route.fulfill({json:{providers:[]}});
  });
  await page.route('**/media/**',route=>{
+ if(options.hls && new URL(route.request().url()).pathname.startsWith('/media/player-flower')) return route.fallback();
  if(route.request().url().endsWith('.vtt'))return route.fulfill({contentType:'text/vtt',body:'WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nA journey begins.'});
  const range=/bytes=(\d+)-(\d*)/.exec(route.request().headers().range||'');
  const start=range?Number(range[1]):0,end=range?.[2]?Math.min(Number(range[2]),media.length-1):media.length-1;
@@ -47,6 +48,24 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; dub?: boole
  await page.goto('/watch/154587/1');
  if (options.waitForMedia !== false) await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 }
+
+test('HLS survives two temporary segment failures after playback starts', async ({ page }) => {
+ let failures = 0;
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto', providerFallback: false })));
+ await page.route('**/media/player-flower*', async route => {
+   const name = new URL(route.request().url()).pathname.split('/').pop();
+   if (name === 'player-flower-3.m4s') {
+     await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
+     if (++failures <= 2) return route.fulfill({status:503,body:'Temporary outage'});
+   }
+   return route.fulfill({body:readFileSync(`tests/fixtures/${name}`),contentType:name?.endsWith('.m3u8')?'application/vnd.apple.mpegurl':'video/mp4'});
+ });
+ await fixture(page, { hls: true });
+ await page.locator('video').evaluate(video => { video.muted = true; return video.play(); });
+ await expect.poll(() => page.locator('video').evaluate(video => video.currentTime), {timeout:15000}).toBeGreaterThan(4);
+ expect(failures).toBe(3);
+ await expect(page.getByRole('alert')).toHaveCount(0);
+});
 test('picture-in-picture toggles, follows native dismissal and handles rejection', async ({ page }) => {
  await page.addInitScript(() => {
    let current: HTMLVideoElement | null = null;
@@ -377,6 +396,7 @@ test('scrubbing shows a frame and timestamp without moving playback on hover', a
 });
 
 test('playback errors use one mascot message and clear when switching servers', async ({ page }) => {
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto' })));
  await fixture(page);
  await page.locator('video').dispatchEvent('error');
  await expect(page.locator('.player-empty[role="alert"] .source-mascot')).toBeVisible();
@@ -390,6 +410,7 @@ test('playback errors use one mascot message and clear when switching servers', 
 });
 
 test('play button failures use the mascot instead of a control banner', async ({ page }) => {
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto' })));
  await fixture(page);
  await page.locator('video').evaluate(v => { v.play = () => Promise.reject(new Error('Unsupported source')); });
  await page.getByRole('button', { name: 'Play', exact: true }).click();
@@ -840,6 +861,23 @@ test.describe('mobile player scroll lock', () => {
  });
 });
 
+
+for (const automatic of [false, true]) test(`fullscreen survives ${automatic ? 'automatically' : 'manually'} switching to the next episode`, async ({ page }) => {
+ await fixture(page);
+ await page.getByRole('button', { name: 'Fullscreen', exact: true }).click();
+ await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toContain('watch-content');
+ if (automatic) {
+   await page.locator('video').evaluate(video => video.dispatchEvent(new Event('ended')));
+   await expect(page.getByText('Next episode in 5')).toBeVisible();
+ } else await page.getByRole('button', { name: 'Next episode', exact: true }).click();
+ await expect(page).toHaveURL(/\/3$/, { timeout: 10000 });
+ await expect(page.locator('.cinema-header p')).toHaveText('Episode 3');
+ await expect.poll(() => page.locator('video').evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
+ await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toContain('watch-content');
+ await expect(page.getByRole('button', { name: 'Exit fullscreen', exact: true })).toBeVisible();
+ await page.getByRole('link', { name: 'Back to series', exact: true }).click();
+ await expect.poll(() => page.evaluate(() => document.fullscreenElement)).toBeNull();
+});
 
 test('custom fullscreen keeps player controls and restores the button on exit', async ({ page }) => {
  await fixture(page);

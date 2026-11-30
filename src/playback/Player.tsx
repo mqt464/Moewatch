@@ -66,7 +66,7 @@ export function Player({ source, videoRef, label, onSave, onReady, onBuffering, 
           else callbacks.current.onError('This browser does not support this stream.');
           return;
         }
-        hls = new Hls({ manifestLoadingMaxRetry: 1, levelLoadingMaxRetry: 1, fragLoadingMaxRetry: 1 });
+        hls = new Hls();
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal) callbacks.current.onError('This stream cannot be played. Try another server.');
         });

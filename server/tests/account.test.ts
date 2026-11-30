@@ -55,6 +55,13 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
       graphReads++;
       assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer private-token');
       const body = JSON.parse(String(init?.body));
+      if (body.query.includes('query FavouriteState')) return Response.json({ data: {
+        Media: { isFavouriteBlocked: false },
+        Viewer: { favourites: { anime: {
+          nodes: body.variables.page === 1 ? [{ id: 99 }] : favourite ? [{ id: 10 }] : [],
+          pageInfo: { hasNextPage: body.variables.page === 1 },
+        } } },
+      } });
       if (body.query.includes('favourites { anime')) return Response.json({ data: { Viewer: { favourites: { anime: { nodes: [{ id: 10 }] } } } } });
       if (body.query.includes('recommendations(perPage:')) {
         const rec = (id: number, rating: number, isAdult = false) => ({ rating, mediaRecommendation: { id, type: 'ANIME', isAdult, title: { romaji: `Anime ${id}` } } });
@@ -71,7 +78,7 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
         return Response.json({ data: { ToggleLikeV2: { isLiked: liked, likeCount: liked ? 4 : 3 } } });
       }
       if (body.query.includes('ToggleFavourite')) { favourite = !favourite; favouriteToggles++; return Response.json({ data: { ToggleFavourite: { __typename: 'Favourites' } } }); }
-      if (body.query.includes('isFavourite')) return Response.json({ data: { Media: { isFavourite: favourite, isFavouriteBlocked: false } } });
+      if (body.query.includes('isFavourite')) return Response.json({ data: { Media: { isFavourite: favouriteToggles ? !favourite : favourite, isFavouriteBlocked: false } } });
       if (body.query.includes('SaveMediaListEntry')) return Response.json({ data: { SaveMediaListEntry: { id: 1, mediaId: 10, status: 'CURRENT', progress: 2, updatedAt: 100, media: { id: 10, title: { romaji: 'Title' }, coverImage: {}, startDate: {} } } } });
       if (body.query.includes('DeleteMediaListEntry')) return Response.json({ data: { DeleteMediaListEntry: { deleted: true } } });
       if (body.variables.mediaId === 11) return Response.json({ errors: [{ message: 'Not Found.', status: 404 }] }, { status: 404 });
@@ -137,6 +144,7 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
       const response = await originalFetch(favouriteUrl, { method: 'PUT', headers, body: JSON.stringify({ isFavourite }) });
       assert.equal(response.status, 200);
       assert.equal((await response.json()).isFavourite, isFavourite);
+      assert.equal((await (await originalFetch(favouriteUrl, { headers })).json()).isFavourite, isFavourite, 'refresh must use list membership even while Media.isFavourite is stale');
     }
     assert.equal(favouriteToggles, 2, 'retrying a desired state must not toggle it off');
     assert.equal((await originalFetch(favouriteUrl, { method: 'PUT', headers, body: JSON.stringify({ isFavourite: 'yes' }) })).status, 400);
