@@ -1,3 +1,16 @@
+## Version 0.1.18 audit
+
+What this change does: Recovers HLS playback from temporary failures and advances automatic playback through provider priority after fatal media errors. Preserves fullscreen across episodes, corrects AniList favourite state using paged membership, and fades navigation during page changes.
+
+Looks good. Ship.
+
+Reviewed the pending diff and connected playback, routing, preferences, account caching and release flows for one desktop host with optional trusted LAN clients. No confirmed production-code findings. No application-code edits made during review.
+
+Validation: 209 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production frontend and TypeScript build passed. All 56 player browser tests passed; seven of nine provider tests passed. Two existing provider-settings failures expect visible Configured/Unknown text where the UI now exposes accessible status icons.
+
+Verdict: Ship.
+Not checked: physical devices, live AniList writes, live providers, interactive installation and installed-client upgrade. Packaging and updater verification will be recorded after release.
+
 ## Version 0.1.17 hotfix audit
 
 What this change does: Restores native video picture-in-picture and removes the document PiP wrapper that interrupted volume dragging and cleared player menu focus. Simplifies player settings to Provider and Server and removes the subtitle delay control.
