@@ -9,7 +9,7 @@ Reviewed the pending diff and connected playback, routing, preferences, account 
 Validation: 209 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production frontend and TypeScript build passed. All 56 player browser tests passed; seven of nine provider tests passed. Two existing provider-settings failures expect visible Configured/Unknown text where the UI now exposes accessible status icons.
 
 Verdict: Ship.
-Not checked: physical devices, live AniList writes, live providers, interactive installation and installed-client upgrade. Packaging and updater verification will be recorded after release.
+Not checked: physical devices, live AniList writes, live providers, interactive installation and installed-client upgrade. Local Windows application and NSIS installer built successfully; Discord SDK self-test, compiled sidecar smoke test and TypeScript unused-code checks passed. Hosted prebuilt signing succeeded. Downloaded installer signature verified against the installed-client public key; remote manifest version, signatures, URLs and notes matched local verification. Uploaded installer matched the local build. Published v0.1.18 as latest. Installer SHA-256: 2fed8e0ffbbf9ca11b7d1884ceb895875471dd97e60a920f28a4c4b3cc94bc69.
 
 ## Version 0.1.17 hotfix audit
 
