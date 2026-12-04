@@ -2,6 +2,8 @@
 
 Published with GitHub Pages at https://mqt464.github.io/Moewatch/.
 
+The `github-pages` environment must allow branch `main` and tags `v*`. Release-triggered runs use the release tag as their deployment reference even though the workflow checks out main. Without the tag policy GitHub rejects the deployment before any build steps run.
+
 Preview from the repository root:
 
     node node_modules/vite/bin/vite.js website --config website/vite.config.mjs
