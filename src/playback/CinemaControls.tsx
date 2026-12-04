@@ -258,7 +258,7 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
             <span>Subtitles</span><span className="player-subtitle-switch" aria-hidden="true" />
           </button>
           <PlayerChoice<AudioPreference> label="Audio" value={audio} onChange={onAudioChange} options={[
-            { value: 'sub', label: 'Subtitled', disabled: !audioAvailable.sub },
+            { value: 'sub', label: 'Subbed', disabled: !audioAvailable.sub },
             { value: 'dub', label: 'Dubbed', disabled: !audioAvailable.dub },
           ]} />
         </>}

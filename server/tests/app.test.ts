@@ -42,6 +42,30 @@ test('Discord presence validates requests and does not claim a paused player', a
   assert.equal((await post({ session: 'test-viewer', clear: true })).status, 200);
 });
 
+test('presence selects the SDK only when watch party is explicitly enabled', async t => {
+  const activities: Array<object | null> = [];
+  const instance = createServer({ catalog, providers: [], discordParty: {
+    subscribe() { return () => {}; }, async advertise() {}, async send() {}, async leave() {}, close() {},
+    async presence(activity) { activities.push(activity); },
+  } });
+  await new Promise<void>(resolve => instance.listen(0, '127.0.0.1', resolve));
+  t.after(() => instance.close());
+  const address = instance.address();
+  assert.ok(address && typeof address !== 'string');
+  const post = (body: object) => fetch(`http://127.0.0.1:${address.port}/api/v1/discord/presence`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const playback = { session: 'mode-test', animeId: 1, episode: 1, time: 10, duration: 1440, rate: 1, paused: true };
+  for (const watchParty of [undefined, false]) {
+    await post({ ...playback, watchParty });
+    assert.equal(activities.length, 0);
+  }
+  assert.deepEqual(await (await post({ ...playback, watchParty: true })).json(), { accepted: true });
+  assert.equal(activities.length, 1);
+  await post({ session: playback.session, clear: true });
+  assert.equal(activities.at(-1), null);
+});
+
 test('watchparty routes stay disabled without the native SDK and reject invalid controls', async () => {
   const state = await (await fetch(`${root}/api/v1/discord/party`)).json();
   assert.equal(state.enabled, false);

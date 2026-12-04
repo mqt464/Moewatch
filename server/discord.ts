@@ -13,7 +13,8 @@ export function validateDiscordPlayback(value: unknown): DiscordPlayback {
     || !Number.isSafeInteger(p.episode) || p.episode < 1 || p.episode > 10000
     || !Number.isFinite(p.duration) || p.duration <= 0 || p.duration > 86400
     || !Number.isFinite(p.time) || p.time < 0 || p.time > p.duration
-    || !Number.isFinite(p.rate) || p.rate <= 0 || p.rate > 16 || typeof p.paused !== 'boolean') {
+    || !Number.isFinite(p.rate) || p.rate <= 0 || p.rate > 16 || typeof p.paused !== 'boolean'
+    || (p.watchParty !== undefined && typeof p.watchParty !== 'boolean')) {
     throw new ApiError('INVALID_REQUEST', 'Invalid Discord playback update', 400);
   }
   return p;

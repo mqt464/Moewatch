@@ -6,4 +6,5 @@ export type DiscordPlayback = {
   duration: number;
   rate: number;
   paused: boolean;
+  watchParty?: boolean;
 };

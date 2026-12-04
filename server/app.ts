@@ -338,7 +338,8 @@ export function createApiHandler(options: AppOptions = {}) {
         if (anime && !anime.cover.startsWith('https://')) anime = await animeById(update.animeId, controller.signal);
         if (!anime || anime.episodes && update.episode > anime.episodes) throw new ApiError('NOT_FOUND', 'Episode not found', 404);
         const { user } = await account.status(request);
-        if (discordParty?.presence) {
+        if (update.watchParty === true) {
+          if (!discordParty?.presence) return send(response, 200, { accepted: false });
           if (presenceOwner && presenceOwner !== update.session) return send(response, 200, { accepted: false });
           presenceOwner = update.session;
           clearTimeout(presenceExpiry);

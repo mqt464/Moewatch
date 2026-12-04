@@ -2,6 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { defaultPreferences, readPreferences } from './preferences';
 
+test('Discord defaults enable standard RPC and leave watch parties opt-in', () => {
+  assert.equal(readPreferences(null).discordRpc, true);
+  assert.equal(readPreferences(null).discordWatchParty, false);
+});
+
 test('missing, malformed and invalid preferences recover to defaults', () => {
   for (const raw of [null, '{broken', 'null', '3', '[]', '{}', '{"showYears":"yes","reduceMotion":1,"volume":"50","playbackSpeed":"9","loop":null}']) {
     assert.deepEqual(readPreferences(raw), defaultPreferences);

@@ -81,6 +81,14 @@
 .settings-segmented span { display: flex; align-items: center; min-height: 44px; padding: 8px 12px; border-radius: 4px; color: var(--muted); }
 .settings-segmented input:checked + span { background: #30252c; color: var(--pink); }
 .settings-segmented input:focus-visible + span { outline: 2px solid var(--pink); outline-offset: 1px; }
+.settings-segmented span { justify-content: center; font-weight: 550; transition: transform 160ms var(--ease-out); }
+.settings-segmented label:active:has(input:not(:disabled)) span { transform: scale(.97); }
+@media (prefers-reduced-motion: reduce) {
+  .settings-segmented span { transition: none; }
+  .settings-segmented label:active span { transform: none; }
+}
+html[data-reduce-motion='true'] .settings-segmented span,
+html[data-input='keyboard'] .settings-segmented span { transition: none; transform: none; }
 .settings-notice { margin-top: 24px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .settings-notice-error { color: #f4a6ad; }
 .settings-inline-link { display: inline-flex; align-items: center; min-height: 44px; color: var(--pink); font-size: 12px; }

@@ -8,9 +8,9 @@ import { Link, NavLink, Navigate, useParams, useSearchParams } from 'react-route
 import { useAccount } from '../AccountContext';
 import { usePreferences } from '../PreferencesContext';
 import { fetchProviders } from '../api';
-import { type AudioPreference, type ProviderStatus } from '../../shared/api';
+import { type ProviderStatus } from '../../shared/api';
 import { ScrollArea } from '../ScrollArea';
-import { SettingRow, SettingsButton, SettingsCard, SettingsNotice, SettingsSelect, SettingsToggle } from './controls';
+import { SettingRow, SettingsButton, SettingsCard, SettingsNotice, SettingsChoices, SettingsToggle } from './controls';
 import { version } from '../../package.json';
 import { ProviderRow } from './ProviderRow';
 import { DownloadSettings } from '../downloads/DownloadSettings';
@@ -57,7 +57,7 @@ function PlaybackSettings() {
   }, []);
   return <>
     <SettingsCard>
-      <SettingRow title="Preferred audio">{binding => <SettingsSelect {...binding} value={preferences.audio} onChange={event => update({ audio: event.target.value as AudioPreference })}><option value="sub">Japanese</option><option value="dub">English dub</option></SettingsSelect>}</SettingRow>
+      <SettingRow title="Preferred audio"><SettingsChoices segmented label="Preferred audio" value={preferences.audio} options={[{ value: 'sub', label: 'Subbed' }, { value: 'dub', label: 'Dubbed' }]} onChange={audio => { if (audio === 'sub' || audio === 'dub') update({ audio }); }} /></SettingRow>
     </SettingsCard>
 
     <SettingsCard>{([['resumePlayback', 'Resume saved position'], ['skipOpening', 'Skip openings automatically'], ['skipEnding', 'Skip endings automatically']] as const).map(([key, title]) => <SettingRow key={key} title={title}>{binding => <SettingsToggle {...binding} checked={preferences[key]} onChange={value => update({ [key]: value })} />}</SettingRow>)}</SettingsCard>

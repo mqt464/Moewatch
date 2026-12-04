@@ -126,7 +126,7 @@ html.no-view-transitions .page-scene { animation: page-enter 160ms var(--ease-ou
 .primary:hover { background: #f1b4c6; }}
 .secondary { background: #211c21; border: 0; }
 @media (hover: hover) and (pointer: fine) {
-.secondary:hover { background: #292127; }}
+.button.secondary:not(:disabled):not([aria-disabled='true']):hover { color: var(--pink); background: #292127; }}
 .secondary.is-saved { color: var(--pink); border-color: #e7a0b460; }
 .button.icon-button { padding: 0; }
 .favourite-control { position: relative; display: flex; }

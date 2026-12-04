@@ -260,7 +260,7 @@ html[data-reduce-motion="true"] .player-backdrop { transition: none; }
 .player-menu-value svg { flex-shrink: 0; color: #918994; }
 .player-menu-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .player-menu-name img, .player-menu-value img { flex-shrink: 0; width: 20px; height: 20px; object-fit: contain; border-radius: 4px; }
-.player-menu-back { justify-content: flex-start; gap: 8px; border-radius: 0; border-bottom: 1px solid #ffffff0a; margin-bottom: 4px; color: #c7bfc8; }
+.player-menu-back { justify-content: flex-start; gap: 8px; border-radius: 5px 5px 0 0; border-bottom: 1px solid #ffffff0a; margin-bottom: 4px; color: #c7bfc8; }
 .player-menu-option > svg { flex-shrink: 0; color: var(--pink); }
 .player-menu-option[aria-pressed="true"] { background: transparent; color: #f5f3f2; }
 .cinema-panel:has(.player-choice[data-expanded="true"]) :is(.player-choice[data-expanded="false"], .subtitle-toggle) { display: none; }
