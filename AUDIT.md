@@ -26,9 +26,11 @@ Should fix (resolved):
 
 Verdict: Ship.
 
-Validation: TypeScript noUnusedLocals/noUnusedParameters and production frontend build passed. App/API tests: 213 passed, two opt-in tests skipped. Seven relay tests passed. The first affected browser run passed all 58 cases. The expanded player/home/search/list run passed 70/71; its one stale Search-heading assertion was corrected and the three-test home-editing suite rerun. No new dependency, runtime audit UI, fixture route or generated recording is included in the commit. Discord bridge SDK self-test and compiled sidecar production-serving smoke test passed. Windows executable and 68.57 MiB NSIS installer built; local Tauri exited only at updater signing because the private key is hosted in GitHub Actions.
+Validation: TypeScript noUnusedLocals/noUnusedParameters and production frontend build passed. App/API tests: 213 passed, two opt-in tests skipped. Seven relay tests passed. The first affected browser run passed all 58 cases. The expanded player/home/search/list run passed 70/71; its one stale Search-heading assertion was corrected and all three home-editing tests passed on rerun. No new dependency, runtime audit UI, fixture route or generated recording is included in the commit. Discord bridge SDK self-test and compiled sidecar production-serving smoke test passed. Windows executable and 68.57 MiB NSIS installer built; local Tauri exited only at updater signing because the private key is hosted in GitHub Actions.
 
 Not checked: physical phones, live provider playback/AniList writes, interactive installer and installed-client upgrade. Layout recordings from the preceding pass cover logged-out route loads, not every authenticated flow; no claim of exhaustive app-wide layout or frame-time verification is made.
+
+Release verification: Hosted prebuilt signing succeeded. The downloaded installer signature verified against the updater public key used by installed clients. Hosted manifest version, signatures, download URLs and notes matched local verification. The hosted installer matches the local NSIS build (SHA-256 cd80d4580e707eaf638626a780840dc3c623ddca2379c4c99c29bde4bc0ddb12). Published v0.1.20 as the latest desktop release. Cancelled the redundant tag-triggered source build in favour of the audited prebuilt-signing job.
 
 ## Version 0.1.19 audit
 
