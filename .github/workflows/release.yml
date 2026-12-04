@@ -37,7 +37,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Moewatch v__VERSION__
-          releaseBody: 'Improve mobile controls, long-title layouts, loading stability and animation performance. Remove audit UI from the application. Windows x64 installer below. Updates require an explicit install click in Settings.'
+          releaseBody: 'Hotfix: prevent shared settings updates from pausing and resetting playback. Bound HLS back buffers and release media after fatal stream errors. Windows x64 installer below. Updates require an explicit install click in Settings.'
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

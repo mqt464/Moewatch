@@ -41,6 +41,7 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   const [revision, setRevision] = useState(0);
   const [retry, setRetry] = useState<{ key: string; after: PlaybackResponse['provider'] } | null>(null);
   const failedSource = useRef('');
+  // Compare provider order by value because shared settings recreate its array.
   const requestKey = JSON.stringify([anime.id, episode, provider, audio, serverId, preferences.providerFallback, preferences.providerOrder, revision]);
   const video = useRef<HTMLVideoElement>(null);
   const lastSave = useRef(0);
@@ -101,7 +102,7 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
       .catch(() => { if (!controller.signal.aborted) setError('No playable source found. Try another server.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [anime.id, episode, provider, audio, serverId, preferences.providerFallback, preferences.providerOrder, playable, availability.loading, localSource, revision, downloaded?.sources[0]?.url, downloadsLoading, retry, requestKey]);
+  }, [anime.id, episode, provider, audio, serverId, preferences.providerFallback, playable, availability.loading, localSource, revision, downloaded?.sources[0]?.url, downloadsLoading, retry, requestKey]);
 
   const selectedProvider = provider === 'auto' ? playback?.provider : provider;
   useEffect(() => {

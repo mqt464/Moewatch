@@ -1,3 +1,17 @@
+## Version 0.1.21 hotfix audit
+
+What this change does: Prevents shared settings updates from unloading and restarting active playback. Restores a bounded HLS back buffer and releases media after fatal stream errors.
+
+Reviewed the complete pending diff and the connected preferences, shared storage, progress saving, source resolution, provider fallback, media cleanup, player controls and release paths. Assumed one desktop host with a small number of trusted LAN clients. No remaining bug, unused production code, unnecessary abstraction or new dependency found in the patch. Cleanup is shared between fatal HLS errors and normal disposal.
+
+The reset regression failed with the old settings dependency, both with and without the memory changes. With the dependency corrected, MP4 and HLS playback remain mounted, playing and beyond their initial position after an unrelated shared settings update. The request key still includes the actual provider order.
+
+Validation: All 60 player browser tests passed in one final run. App/API tests: 213 passed, two opt-in tests skipped. Seven relay tests passed. Production TypeScript/Vite build, TypeScript unused-code checks, Discord SDK self-test and compiled sidecar smoke test passed. Version metadata and updater notes identify this release as hotfix 0.1.21.
+
+Verdict: Ship.
+
+Not checked: installed-client upgrade, physical devices, live-provider playback and multi-day WebView2 memory growth. The user's installed application was not modified. Hosted updater signing and publication are verified separately below.
+
 ## Version 0.1.20 audit
 
 What this change does: Makes mobile controls, long titles and asynchronous layouts more stable. Moves progress feedback to transform animations and keeps keyboard actions immediate. Removes all audit controls and fake catalog data from the application.
