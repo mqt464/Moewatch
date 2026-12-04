@@ -53,8 +53,11 @@ html[data-reduce-motion=true] .scroll-fades > span { transition: none; }
   touch-action: none;
   cursor: default;
 }
-.document-scrollbar:hover, .document-scrollbar:focus-visible,
+.document-scrollbar:focus-visible,
 html[data-rei-scrollbar-active] .document-scrollbar { background-color: var(--muted); }
+@media (hover: hover) and (pointer: fine) {
+.document-scrollbar:hover { background-color: var(--muted); }
+}
 @media (forced-colors: active) {
   .document-scrollbar { display: none; }
 }

@@ -91,7 +91,7 @@ function Poster({ anime, showYear = false, showBadges = false, watching = false,
   const { preferences } = usePreferences();
   const { statusFor } = useAccount();
   const listStatus = showBadges ? statusFor(anime) : null;
-  const percent = progress ? Math.min(100, Math.max(0, Math.round(progress.time / progress.duration * 100))) : 0;
+  const percent = progress ? Math.min(100, Math.max(0, Math.round(progress.time / (progress.duration || 1) * 100))) : 0;
   return <article className="poster">
     <Link to={'/anime/' + anime.id} className="poster-link">
       <div className="poster-image"><Artwork src={anime.cover} />
@@ -108,9 +108,9 @@ function Poster({ anime, showYear = false, showBadges = false, watching = false,
           </div>
         </>}{(watching || progress) && <div className="poster-playback">
         <span className="poster-episode">Episode {progress?.episode || 1}</span>
-        <span className="progress-track" role="progressbar" aria-label={`${anime.title} episode progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></span>
+        <span className="progress-track" role="progressbar" aria-label={`${anime.title} episode progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ transform: `scaleX(${percent / 100})` }} /></span>
       </div>}</div>
-      <h3><AnimeTitle anime={anime} /></h3>
+      <h3 title={preferences.titleLanguage === 'romaji' ? anime.romaji || anime.title : anime.title}><AnimeTitle anime={anime} /></h3>
       {!showBadges && (showYear || preferences.showYears) && anime.year > 0 && <p>{anime.year}</p>}    </Link>
   </article>;
 }
@@ -146,10 +146,10 @@ function Carousel({ title, href, count, wide = false, children }: { title: strin
       <h2>{title}</h2>
       <div className="carousel-actions">
         {href && <Link className="text-link" to={href}>View all</Link>}
-        {(position.previous || position.next) && <div className="carousel-controls">
+        <div className="carousel-controls" style={{ visibility: position.previous || position.next ? undefined : 'hidden' }}>
           <button className="icon-button" aria-label={'Previous ' + title} aria-controls={railId} disabled={!position.previous} onClick={() => scroll(-1, keyboardInput() ? 'keyboard' : 'pointer')}><ChevronLeft aria-hidden="true" size={19} /></button>
           <button className="icon-button" aria-label={'Next ' + title} aria-controls={railId} disabled={!position.next} onClick={() => scroll(1, keyboardInput() ? 'keyboard' : 'pointer')}><ChevronRight aria-hidden="true" size={19} /></button>
-        </div>}
+        </div>
       </div>
     </div>
     <ScrollArea ref={rail} id={railId} className={'carousel-rail' + (wide ? ' landscape-rail' : '')} tabIndex={0} role="group" aria-label={title + ' carousel'} onScroll={measure} onKeyDown={event => {
@@ -334,7 +334,7 @@ function Browse() {
     <div className="browse-layout">
 
       <section className="browse-catalog" aria-label="Anime results">
-        <div className="results-heading"><h1 aria-live="polite">{resultQuery?.search ? `${items.length} Results for "${resultQuery.search}"` : resultQuery?.genre || 'Browse anime'}</h1><span className="sr-only" role="status">{pending ? 'Loading…' : ''}</span></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}<div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div>
+        <div className="results-heading"><h1 aria-live="polite">{resultQuery?.search ? `${items.length} Results for "${resultQuery.search}"` : resultQuery?.genre || 'Browse anime'}</h1><span className="sr-only" role="status">{pending ? 'Loading…' : ''}</span></div><div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
       </section>
     </div>
   </div>;
@@ -506,8 +506,3 @@ const router = createBrowserRouter([{ element: <WatchpartyProvider><App /></Watc
   { path: '*', element: <><title>Page not found — Moewatch</title><ErrorPage /></> },
 ] }]);
 void connectSharedStorage().catch(() => {}).finally(() => createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><PreferencesProvider><AccountProvider><DownloadsProvider><RouterProvider router={router} /><ScrollFades /></DownloadsProvider></AccountProvider></PreferencesProvider></ErrorBoundary></React.StrictMode>));
-
-
-
-
-

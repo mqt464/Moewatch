@@ -74,7 +74,7 @@ export function DownloadsPopover() {
         const subtitle = `${complete}/${job.episodes.length}${active ? ` · ${formatBytes(Math.round(job.bytesPerSecond || 0))}/s · ${remainingTime(job.remainingSeconds)}` : failed.length ? ' · Download failed' : ''}`;
         return <Link to={`/anime/${job.anime.id}`} className="download-item" key={job.id} title={failed.map(episode => `Episode ${episode.number}: ${episode.error}`).join('\n') || job.artworkWarning}>
           <img className="download-cover" src={job.anime.cover || '/favicon.png'} alt="" />
-          <div className="download-copy"><span className="download-title">{job.anime.title}</span><span className={`download-subheading${failed.length ? ' download-failure' : ''}`}>{subtitle}</span>{active && <progress className="download-progress" value={seriesProgress(job)} max={1} aria-label={`${job.anime.title} download progress`} />}</div>
+          <div className="download-copy"><span className="download-title" title={job.anime.title}>{job.anime.title}</span><span title={subtitle} className={`download-subheading${failed.length ? ' download-failure' : ''}`}>{subtitle}</span>{active && <progress className="download-progress" value={seriesProgress(job)} max={1} aria-label={`${job.anime.title} download progress`} />}</div>
         </Link>;
       })}</div>
       {error && <p className="download-popover-error" role="alert">{error}</p>}

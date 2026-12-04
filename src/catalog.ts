@@ -25,7 +25,7 @@ export type Anime = {
   related: { id: number; title: string; cover: string; relation: string }[];
 };
 
-export const curated = snapshot as Anime[];
+export const curated: Anime[] = snapshot;
 const sessionCatalog = new Map<number, Anime>(curated.map(anime => [anime.id, anime]));
 export const cachedAnime = (id: number): Anime | undefined => sessionCatalog.get(id);
 export const stripHtml = (value: string | null | undefined): string => (value ?? '')

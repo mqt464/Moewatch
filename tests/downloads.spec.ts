@@ -168,7 +168,7 @@ test('cancellation disables the button until deletion finishes', async ({ page }
 
 test('local storage includes other disk usage and unused space', async ({ page }) => {
   await fixture(page, true);
-  await page.goto('/settings/playback');
+  await page.goto('/settings/downloads');
   const bar = page.locator('.download-storage-bar');
   await expect(bar.locator('.storage-other')).toBeVisible();
   await expect(page.locator('.download-storage-legend')).toContainText('Other');
@@ -177,15 +177,11 @@ test('local storage includes other disk usage and unused space', async ({ page }
   expect(widths).toEqual([0.5, 0.005, 0.0005, 49.4945, 50]);
 });
 
-test('Playback settings show storage categories and allow a LAN client to change the host folder', async ({ page }) => {
+test('Download settings show storage categories and allow a LAN client to change the host folder', async ({ page }) => {
   const { requests } = await fixture(page, true);
-  await page.goto('/settings/playback');
+  await page.goto('/settings/downloads');
   await expect(page.getByRole('heading', { name: 'Downloads', exact: true })).toBeVisible();
-  const size = await page.getByRole('heading', { name: 'Playback', exact: true }).evaluate(element => getComputedStyle(element).fontSize);
-  await expect(page.getByRole('heading', { name: 'Downloads', exact: true })).toHaveCSS('font-size', size);
-  await expect(page.getByRole('heading', { name: 'Provider status', exact: true })).toHaveCSS('font-size', size);
   await expect(page.locator('.download-settings .setting-title').first()).toHaveText('Local storage');
-  await expect(page.getByText('downloads closest matching quality', { exact: true })).toBeVisible();
   await expect(page.getByText('Shown when the video includes subtitle tracks.')).toHaveCount(0);
   await expect(page.getByRole('img', { name: /Downloads use/ })).toBeVisible();
   await page.getByRole('combobox', { name: 'Download quality' }).selectOption('1080');

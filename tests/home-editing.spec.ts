@@ -36,7 +36,7 @@ test('settings opens editing; cancel, save, reset and navigation preserve the ri
   await bar.getByRole('button', { name: 'Reset layout' }).click();
   await page.getByRole('link', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL('/browse');
-  await expect(page.getByRole('heading', { name: 'Search', exact: true })).toBeVisible();
+  await expect(page.getByRole('searchbox', { name: 'Search anime' })).toBeVisible();
   await expect(bar).toHaveCount(0);
   await page.goBack();
   await expect(bar).toHaveCount(0);
@@ -83,6 +83,7 @@ test('landscape cards show episode artwork, remaining time and progress on mobil
   await expect(row.locator('.continue-card')).toHaveCount(1);
   await expect(row.getByText('10 minutes left')).toBeVisible();
   await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
+  await expect(row.locator('.progress-track > span')).toHaveCSS('transform', 'matrix(0.5, 0, 0, 1, 0, 0)');
   await expect(row.locator('img')).toHaveAttribute('src', 'https://example.com/episode.jpg');
   await expect(row.getByRole('link')).toHaveAttribute('href', `/watch/${curated[0].id}/2`);
   await expect(row.getByText('Episode title', { exact: true })).toHaveCount(0);

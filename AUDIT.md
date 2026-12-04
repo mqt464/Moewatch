@@ -1,3 +1,35 @@
+## Version 0.1.20 audit
+
+What this change does: Makes mobile controls, long titles and asynchronous layouts more stable. Moves progress feedback to transform animations and keeps keyboard actions immediate. Removes all audit controls and fake catalog data from the application.
+
+Reviewed every pending change and the connected catalog, preferences, library, downloads, navigation, playback and release paths. Assumed one desktop host with a small number of trusted LAN clients.
+
+Should fix (resolved):
+
+1. **Stress tooling lived in application code** (src/catalog.ts, src/main.tsx; fixtures now in tests/stress-ui.spec.ts:4).
+   - What this is: The audit added URL-selected fake catalog responses and a toolbar to the normal application entry point.
+   - Problem: Stress responses bypassed normal filtering/caching, and the toolbar was visible in normal development until patched. The copied recording script also added unused login/configuration paths.
+   - Fix: Remove the runtime toolbar and fake responses. Exercise worst, empty, one and 1,000 results through intercepted API responses in Playwright. Keep one-off recording tools and output in ignored artifacts only.
+   - If we skip it: Application code carries a second catalog path and test UI can resurface during development.
+
+2. **Repeated CSS obscured the actual styles** (src/settings/settings.css:141, src/downloads/downloads.css:33, src/styles.css:686).
+   - What this is: The mobile pass wrapped some hover rules in identical nested media queries and appended overrides to existing rules.
+   - Problem: The same capability checks and declarations had to be read twice and could drift during future edits.
+   - Fix: Unwrap identical nested checks, remove duplicate expanded-state selectors, and put wrapping, height and overscroll declarations in their original rules.
+   - If we skip it: Behavior currently works, but each follow-up edit has more competing rules to maintain.
+
+3. **New visual behavior needed direct checks** (tests/stress-ui.spec.ts:43, tests/home-editing.spec.ts:86).
+   - What this is: Coarse-pointer input sizing and transform-based progress are user-visible changes.
+   - Problem: Existing tests checked accessibility values but did not prove that a half-complete progress bar visually rendered at half width, or that settings inputs reached 16px on touch.
+   - Fix: Add those checks. Update stale download-route and home-search assertions to the current existing screens.
+   - If we skip it: A later CSS override can break touch sizing or progress while the older tests stay green.
+
+Verdict: Ship.
+
+Validation: TypeScript noUnusedLocals/noUnusedParameters and production frontend build passed. App/API tests: 213 passed, two opt-in tests skipped. Seven relay tests passed. The first affected browser run passed all 58 cases. The expanded player/home/search/list run passed 70/71; its one stale Search-heading assertion was corrected and the three-test home-editing suite rerun. No new dependency, runtime audit UI, fixture route or generated recording is included in the commit. Discord bridge SDK self-test and compiled sidecar production-serving smoke test passed. Windows executable and 68.57 MiB NSIS installer built; local Tauri exited only at updater signing because the private key is hosted in GitHub Actions.
+
+Not checked: physical phones, live provider playback/AniList writes, interactive installer and installed-client upgrade. Layout recordings from the preceding pass cover logged-out route loads, not every authenticated flow; no claim of exhaustive app-wide layout or frame-time verification is made.
+
 ## Version 0.1.19 audit
 
 What this change does: Refreshes search with category tabs and reusable poster badges, remembers unfinished searches, and adds episode ranges and jumping. Makes active downloads cancellable, resumes interrupted transfers, keeps audio settings on each device, and unloads failed HLS players.

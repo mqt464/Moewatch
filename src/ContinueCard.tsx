@@ -30,10 +30,10 @@ export function ContinueCard({ anime, progress: saved }: { anime: Anime; progres
             <span className="poster-episode">Episode {progress.episode}</span>
             {progress.time > 0 && progress.time < progress.duration && <span className="continue-remaining">{minutes} {minutes === 1 ? 'minute' : 'minutes'} left</span>}
           </div>
-          <span className="progress-track" role="progressbar" aria-label={details.title + ' episode progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: percent + '%' }} /></span>
+          <span className="progress-track" role="progressbar" aria-label={details.title + ' episode progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ transform: `scaleX(${percent / 100})` }} /></span>
         </div>
       </div>
-      <h3><AnimeTitle anime={details} /></h3>
+      <h3 title={details.title === details.romaji ? details.title : `${details.title} / ${details.romaji}`}><AnimeTitle anime={details} /></h3>
     </Link>
   </article>;
 }
