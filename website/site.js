@@ -47,7 +47,7 @@ document.querySelectorAll('.features').forEach(group=>reveal.observe(group));
 function element(tag,text){const node=document.createElement(tag);node.textContent=text;return node;}
 const container=document.getElementById('releases');
 try{
-  const response=await fetch('releases.json');if(!response.ok)throw Error('Release list unavailable');
+  const response=await fetch('releases.json',{cache:'no-cache'});if(!response.ok)throw Error('Release list unavailable');
   const releases=await response.json();const installer=releases[0].assets.find(asset=>asset.name.endsWith('-setup.exe'));
   const version=document.getElementById('current-version');if(version)version.textContent=releases[0].version;
   document.querySelectorAll('.latest').forEach(link=>link.href=installer?.url||releases[0].url);
