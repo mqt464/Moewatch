@@ -15,9 +15,9 @@ Should fix:
 Verdict: Ship.
 Lean: -6 lines possible.
 
-Validation: 213 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production TypeScript/frontend build passed. Affected browser run: 79 passed, six failed. Failures target older settings headings/storage markup, removed No video source text, and the old list removal control; the settings and removal implementations are unchanged by this diff. All changed search/category, episode-range, cancellation, tab navigation and player checks passed. The working diff has one extra blank line at the end of sharedStorage.ts.
+Validation: 213 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production TypeScript/frontend build passed. Affected browser run: 87 passed, six failed. Failures target older settings headings/storage markup, removed No video source text, and the old list removal control; the settings and removal implementations are unchanged by this diff. All changed search/category, episode-range, cancellation, tab navigation and player checks passed. The working diff has one extra blank line at the end of sharedStorage.ts.
 
-Not checked: physical devices, live upstream providers or AniList writes, interactive installation and installed-client upgrades. Desktop packaging and updater verification are recorded below when complete.
+Not checked: physical devices, live upstream providers or AniList writes, interactive installation and installed-client upgrades. Local Windows executable and NSIS packaging completed. Discord SDK self-test, compiled sidecar smoke test and TypeScript unused-code checks passed. Hosted signing and updater verification are pending.
 
 ## Version 0.1.18 audit
 
