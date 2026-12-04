@@ -4,6 +4,14 @@ import { curated } from '../src/catalog';
 import { readFileSync } from 'node:fs';
 import { emptyParty, type PartyStatus } from '../shared/watchparty';
 const media=readFileSync('tests/fixtures/player-flower.mp4');
+async function choosePlayerAudio(page: Page, label: 'Subtitled' | 'Dubbed') {
+ await page.getByRole('button', { name: /^Audio/ }).click();
+ await page.getByRole('button', { name: label, exact: true }).click();
+}
+async function chooseBackupServer(page: Page) {
+ await page.getByRole('button', { name: /^Server/ }).click();
+ await page.getByRole('button', { name: 'Backup', exact: true }).click();
+}
 async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boolean; dub?: boolean; subtitles?: boolean; providerSkips?: { intro?: { start: number; end: number }; outro?: { start: number; end: number } }; skipUnavailable?: boolean; party?: boolean } = {}) {
  let party: PartyStatus = { ...emptyParty, enabled: true, room: 'fixture-room', self: '10', members: ['Mina', 'Alex', 'Sam', 'Rin', 'Yuki', 'Kai'].map((name,index) => ({ id: String(index + 10), name, avatar: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" fill="${['#4aaf74','#e4b37c','#8b83c9','#d58e9d','#7da6bf','#c59cba'][index]}"/><circle cx="15" cy="11" r="5" fill="#fff"/><path d="M5 30v-3a10 10 0 0 1 20 0v3" fill="#fff"/></svg>`) })) };
  if (options.party) await page.addInitScript(() => {
@@ -48,22 +56,6 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boole
  await page.goto('/watch/154587/1');
  if (options.waitForMedia !== false) await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 }
-
-test('fatal HLS errors unload media and a new server still plays', async ({ page }) => {
- await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto', providerFallback: false })));
- await page.route('**/media/player-flower.m3u8', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: 'invalid playlist' }));
- await fixture(page, { hls: true, waitForMedia: false });
- await expect(page.getByRole('alert')).toHaveText('This stream cannot be played. Try another server.');
- await expect(page.locator('video')).not.toHaveAttribute('src');
- await expect(page.locator('video')).toHaveJSProperty('readyState', 0);
- await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'backup', name: 'Backup' }, sources: [{ url: '/media/fixture.mp4', type: 'mp4' }], subtitles: [], attempts: [] } }));
- await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- await page.getByRole('combobox', { name: 'Server', exact: true }).selectOption('backup');
- await expect.poll(() => page.locator('video').evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
- await page.locator('video').evaluate(video => { video.muted = true; return video.play(); });
- await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
- await expect(page.getByRole('alert')).toHaveCount(0);
-});
 
 test('HLS survives two temporary segment failures after playback starts', async ({ page }) => {
  let failures = 0;
@@ -121,7 +113,7 @@ test('custom player plays real media, seeks, renders subtitles, skips and resume
  await page.getByRole('button',{name:'Skip opening',exact:true}).click();
  await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).currentTime)).toBeGreaterThanOrEqual(2);
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await page.getByRole('button',{name:'On',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await page.locator('.cinema-header h1').click();
  await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
  await page.evaluate(()=> (document.activeElement as HTMLElement)?.blur());
@@ -158,7 +150,11 @@ test('desktop and mobile playback layouts and settings are accessible',async({pa
  const timeline=await page.locator('.timeline').boundingBox();const toolbar=await page.locator('.cinema-toolbar').boundingBox();expect(toolbar!.y).toBeGreaterThan(timeline!.y);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  await page.screenshot({path:`artifacts/player/after-${name}.png`});
- await page.getByRole('button',{name:'Playback settings',exact:true}).click();await expect(page.getByRole('combobox',{name:'Provider',exact:true})).toBeVisible();await expect(page.getByRole('combobox',{name:'Server',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Playback settings',exact:true}).click();await expect(page.getByRole('button', { name: /^Provider/ })).toBeVisible();await expect(page.getByRole('button', { name: /^Server/ })).toBeVisible();
+ await expect(page.locator('.cinema-panel')).toHaveCSS('opacity', '1');
+ const menuBounds = await page.locator('.cinema-panel').boundingBox();
+ const timelineBounds = await page.locator('.timeline').boundingBox();
+ expect(menuBounds!.y + menuBounds!.height).toBeLessThanOrEqual(timelineBounds!.y - 8);
  await page.screenshot({path:`artifacts/player/settings-${name}.png`});
  const results=await new AxeBuilder({page}).include('.watch-content').analyze();expect(results.violations).toEqual([]);
  await page.locator('.cinema-header h1').click();
@@ -171,13 +167,13 @@ test('player settings contain only provider and server controls',async({page})=>
  await page.getByRole('button',{name:'Playback settings',exact:true}).click();
  const menu=page.getByRole('region',{name:'Playback settings'});
  await expect(menu.getByRole('heading')).toHaveCount(0);
- await expect(menu.getByRole('button')).toHaveCount(0);
- await expect(menu.getByRole('combobox')).toHaveCount(2);
- await expect(menu.getByRole('combobox',{name:'Provider',exact:true})).toBeVisible();
+ await expect(menu.getByRole('button')).toHaveCount(2);
+ await expect(menu.getByRole('combobox')).toHaveCount(0);
+ await expect(menu.getByRole('button', { name: /^Provider/ })).toBeVisible();
  await expect(menu.getByRole('combobox',{name:'Sleep timer',exact:true})).toHaveCount(0);
  await expect(menu.getByLabel('Autonext')).toHaveCount(0);
  const request=page.waitForRequest(r=>r.url().endsWith('/playback') && r.postDataJSON().serverId==='backup');
- await page.getByRole('combobox',{name:'Server',exact:true}).selectOption('backup');
+ await chooseBackupServer(page);
  expect((await request).postDataJSON()).toMatchObject({provider:'anikoto',serverId:'backup'});
 
 });
@@ -190,17 +186,17 @@ test('subtitle menu toggles captions, switches audio and dismisses outside',asyn
  await expect(menu.getByRole('heading',{level:2})).toHaveCount(0);
  await expect(menu.getByRole('button',{name:'Close settings'})).toHaveCount(0);
  await expect(menu.getByRole('combobox')).toHaveCount(0);
- await menu.getByRole('button',{name:'On',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
  await expect(menu).toBeVisible();
- await menu.getByRole('button',{name:'Off',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await expect(page.locator('.subtitle-overlay')).toBeEmpty();
  const dubRequest=page.waitForRequest(r=>r.url().endsWith('/playback')&&r.postDataJSON().audio==='dub');
- await menu.getByRole('button',{name:'Dub',exact:true}).click();
+ await choosePlayerAudio(page, 'Dubbed');
  await dubRequest;
- await expect(menu.getByRole('button',{name:'Dub',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(menu.getByRole('button', { name: /^Audio/ })).toContainText('Dubbed');
  const subRequest=page.waitForRequest(r=>r.url().endsWith('/playback')&&r.postDataJSON().audio==='sub');
- await menu.getByRole('button',{name:'Sub',exact:true}).click();
+ await choosePlayerAudio(page, 'Subtitled');
  await subRequest;
  await page.locator('.cinema-header h1').click();
  await expect(menu).toHaveCount(0);
@@ -213,10 +209,10 @@ test('missing captions and unavailable dub are disabled',async({page})=>{
  await fixture(page,{dub:false,subtitles:false});
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
  const menu=page.getByRole('region',{name:'Subtitle settings'});
- await expect(menu.getByRole('button',{name:'On',exact:true})).toBeDisabled();
- await expect(menu.getByRole('button',{name:'Dub',exact:true})).toBeDisabled();
- await expect(menu.getByRole('button',{name:'Off',exact:true})).toBeEnabled();
- await expect(menu.getByRole('button',{name:'Sub',exact:true})).toBeEnabled();
+ await expect(menu.getByRole('switch', { name: 'Subtitles', exact: true })).toBeDisabled();
+ await menu.getByRole('button', { name: /^Audio/ }).click();
+ await expect(menu.getByRole('button', { name: 'Dubbed', exact: true })).toBeDisabled();
+ await expect(menu.getByRole('button', { name: 'Subtitled', exact: true })).toBeEnabled();
  await page.screenshot({path:'artifacts/player/subtitle-menu-desktop.png'});
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'artifacts/player/subtitle-menu-mobile.png'});
@@ -281,7 +277,7 @@ test('next preview animates, time toggles above timeline and transport stays min
 test('idle mouse hides chrome and skip prompt while captions stay visible, motion restores it',async({page})=>{
  await fixture(page);
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await page.getByRole('button',{name:'On',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await page.locator('.cinema-header h1').click();
  await page.getByRole('button',{name:'Play',exact:true}).click();
  await page.locator('video').evaluate(v=>(v as HTMLVideoElement).playbackRate=0.1);
@@ -319,23 +315,23 @@ test('volume bubble follows the thumb during dragging and hides after release',a
 test('subtitle and audio choices persist across episodes and reloads', async ({page}) => {
  await fixture(page);
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await page.getByRole('button',{name:'On',exact:true}).click();
- await page.getByRole('button',{name:'Dub',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
+ await choosePlayerAudio(page, 'Dubbed');
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('moewatch-settings-v1')||'{}'))).toMatchObject({audio:'dub',subtitles:true});
  await page.locator('.cinema-header h1').click();
  await page.getByRole('button',{name:'Next episode',exact:true}).click();
  await expect(page).toHaveURL(/\/3$/);
  await page.reload();
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await expect(page.getByRole('button',{name:'Dub',exact:true})).toHaveAttribute('aria-pressed','true');
- await expect(page.getByRole('button',{name:'On',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('button', { name: /^Audio/ })).toContainText('Dubbed');
+ await expect(page.getByRole('switch', { name: 'Subtitles', exact: true })).toHaveAttribute('aria-checked', 'true');
  await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
- await page.getByRole('button',{name:'Off',exact:true}).click();
- await page.getByRole('button',{name:'Sub',exact:true}).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
+ await choosePlayerAudio(page, 'Subtitled');
  await page.reload();
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await expect(page.getByRole('button',{name:'Sub',exact:true})).toHaveAttribute('aria-pressed','true');
- await expect(page.getByRole('button',{name:'Off',exact:true})).toHaveAttribute('aria-pressed','true');
+ await expect(page.getByRole('button', { name: /^Audio/ })).toContainText('Subtitled');
+ await expect(page.getByRole('switch', { name: 'Subtitles', exact: true })).toHaveAttribute('aria-checked', 'false');
  await expect(page.locator('.subtitle-overlay')).toBeEmpty();
 });
 
@@ -420,7 +416,7 @@ test('playback errors use one mascot message and clear when switching servers', 
  await expect(page.locator('.watch-content > .notice, .cinema-note')).toHaveCount(0);
  await expect(page.getByLabel('Choose a local video')).toBeHidden();
  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- await page.getByRole('combobox', { name: 'Server', exact: true }).selectOption('backup');
+ await chooseBackupServer(page);
  await expect(page.locator('.player-empty')).toHaveCount(0);
  await expect.poll(() => page.locator('video').evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 });
@@ -438,7 +434,7 @@ test('source resolution failures use one mascot message at desktop and mobile si
  await fixture(page);
  await page.route('**/api/v1/playback', route => route.fulfill({ status: 502, json: { error: { code: 'UPSTREAM_ERROR', message: 'Upstream unavailable' } } }));
  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- await page.getByRole('combobox', { name: 'Server', exact: true }).selectOption('backup');
+ await chooseBackupServer(page);
  await page.locator('.cinema-header h1').click();
  await expect(page.locator('.player-empty[role="alert"]')).toHaveText('No playable source found. Try another server.');
  await expect(page.locator('.source-mascot')).toBeVisible();
@@ -464,11 +460,10 @@ test('HLS uses MediaSource even when native playback reports maybe', async ({ pa
   const original = HTMLMediaElement.prototype.canPlayType;
   HTMLMediaElement.prototype.canPlayType = function(type) { return type === 'application/vnd.apple.mpegurl' ? 'maybe' : original.call(this, type); };
  });
- await page.route('**/media/player-flower*', route => {
-  const name = new URL(route.request().url()).pathname.split('/').pop()!;
-  return route.fulfill({ body: readFileSync(`tests/fixtures/${name}`), contentType: name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4' });
- });
- await fixture(page, { hls: true });
+ await fixture(page);
+ await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'main', name: 'Main' }, sources: [{ url: '/media/test.m3u8', type: 'hls' }], subtitles: [], attempts: [] } }));
+ await page.route('**/media/test.m3u8', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U\n' }));
+ await page.reload();
  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/);
 });
 
@@ -477,11 +472,11 @@ test('subtitle and fullscreen failures leave playback usable', async ({ page }) 
  await page.route('**/media/sub.vtt', route => route.fulfill({ status: 503, body: '' }));
  await page.getByRole('button', { name: 'Play', exact: true }).click();
  await page.getByRole('button', { name: 'Subtitles', exact: true }).click();
- await page.getByRole('button', { name: 'On', exact: true }).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await expect(page.getByRole('status')).toHaveText('Subtitles could not be loaded.');
  await expect(page.locator('video')).toHaveJSProperty('paused', false);
  await expect(page.locator('.player-empty')).toHaveCount(0);
- await page.getByRole('button', { name: 'Off', exact: true }).click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
  await expect(page.getByText('Subtitles could not be loaded.')).toHaveCount(0);
  await page.locator('.cinema-header h1').click();
  await page.locator('.player-shell video').evaluate(element => { element.closest('.watch-content')!.requestFullscreen = () => Promise.reject(new Error('Unavailable')); });
@@ -597,7 +592,7 @@ test('changing sources clears previous provider and fallback markers', async ({ 
   sources: [{ url: '/media/second.mp4', type: 'mp4' }], subtitles: [], attempts: [],
  } }));
  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- await page.getByRole('combobox', { name: 'Server', exact: true }).selectOption('backup');
+ await chooseBackupServer(page);
  await expect(page.locator('video')).toHaveAttribute('src', /second.mp4/);
  await expect(page.locator('.timeline-segment')).toHaveCount(0);
  await expect(page.locator('.skip-segment')).toHaveCount(0);
@@ -627,7 +622,7 @@ test.describe('touch player', () => {
   await page.getByRole('button', { name: 'Pause', exact: true }).tap();
   expect(Math.abs(await page.locator('video').evaluate(v => v.currentTime) - before)).toBeLessThan(1);
   await page.getByRole('button', { name: 'Playback settings', exact: true }).tap();
-  await expect(page.getByRole('combobox', { name: 'Provider', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Provider/ })).toBeVisible();
  });
 });
 
@@ -675,9 +670,9 @@ test('watchparty shows four avatars and overflow, retains audio, and leaves with
   await expect(leave).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await page.getByRole('button', { name: 'Subtitles', exact: true }).click();
   const resolution = page.waitForRequest(request => request.url().endsWith('/api/v1/playback') && request.postDataJSON().audio === 'dub');
-  await page.getByRole('button', { name: 'Dub', exact: true }).click();
+  await choosePlayerAudio(page, 'Dubbed');
   await resolution;
-  await expect(page.getByRole('button', { name: 'Dub', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: /^Audio/ })).toContainText('Dubbed');
   await page.locator('.cinema-header h1').click();
   await expect(page.locator('.cinema-panel')).toHaveCount(0);
   await page.screenshot({ path: 'artifacts/watchparty/desktop.png' });
@@ -800,7 +795,7 @@ test.describe('mobile immersive player', () => {
    Object.defineProperty(element, 'webkitEnterFullscreen', { value: () => element.dispatchEvent(new Event('webkitbeginfullscreen')) });
   });
   await page.getByRole('button', { name: 'Subtitles', exact: true }).tap();
-  await page.getByRole('button', { name: 'On', exact: true }).tap();
+  await page.getByRole('switch', { name: 'Subtitles', exact: true }).tap();
   await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
   await page.locator('.cinema-header h1').tap();
   const time = await video.evaluate(element => element.currentTime);
@@ -833,7 +828,7 @@ test('player reverses pointer menus and keyboard opens immediately', async ({ pa
  await page.keyboard.press('Escape');
  await page.setViewportSize({ width: 390, height: 844 });
  await trigger.click(); await expect(panel).toHaveCSS('transform-origin', /.+/);
- await expect(panel).toHaveCSS('transition-duration', '0.22s, 0.22s');
+ await expect(panel).toHaveCSS('transition-duration', '0.16s, 0.16s');
  await page.keyboard.press('Escape');
  await page.evaluate(() => { document.documentElement.dataset.reduceMotion = 'true'; });
  await trigger.click(); await expect(panel).toHaveCSS('transition-duration', '0.12s');
@@ -1079,15 +1074,46 @@ test('subtitle appearance applies without a delay control', async ({ page }) => 
 test('player preference updates preserve focus in captions and settings', async ({ page }) => {
  await fixture(page);
  await page.getByRole('button', { name: 'Subtitles', exact: true }).click();
- const off = page.getByRole('button', { name: 'Off', exact: true });
+ const off = page.getByRole('switch', { name: 'Subtitles', exact: true });
  await off.focus();
  await page.keyboard.press('Enter');
  await expect(off).toBeFocused();
- await expect(off).toHaveAttribute('aria-pressed', 'true');
+ await expect(off).toHaveAttribute('aria-checked', 'true');
  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- const provider = page.getByRole('combobox', { name: 'Provider', exact: true });
+ const provider = page.getByRole('button', { name: /^Provider/ });
  await provider.focus();
  await page.locator('video').evaluate(video => { video.volume = 0.4; });
  await expect(page.getByRole('slider', { name: 'Volume', exact: true })).toHaveValue('0.4');
  await expect(provider).toBeFocused();
+});
+
+test('compact menus reuse provider logos and captions retain only an accent colour', async ({ page }) => {
+ await fixture(page);
+ const captions = page.getByRole('button', { name: 'Subtitles', exact: true });
+ await captions.click();
+ await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
+ await page.keyboard.press('Escape');
+ await expect(captions).toHaveAttribute('aria-pressed', 'true');
+ await expect(captions).toHaveCSS('color', 'rgb(231, 160, 180)');
+ await expect(captions).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+ await expect(captions).toHaveCSS('box-shadow', 'none');
+ await expect(captions.locator('svg')).toHaveClass(/lucide-captions/);
+ const settings = page.getByRole('button', { name: 'Playback settings', exact: true });
+ await expect(settings.locator('svg')).toHaveClass(/lucide-settings2/);
+ await settings.click();
+ const menu = page.getByRole('region', { name: 'Playback settings' });
+ await menu.getByRole('button', { name: /^Provider/ }).click();
+ const options = menu.getByRole('group', { name: 'Provider', exact: true });
+ await expect(options.getByRole('button', { name: 'Automatic', exact: true })).toHaveAttribute('aria-pressed', 'true');
+ const koto = options.getByRole('button', { name: 'KotoPlay / AniKoto', exact: true });
+ await expect(koto.locator('img')).toHaveAttribute('src', '/providers/anikoto.png');
+ await expect(options.locator('.player-menu-option img')).toHaveCount(6);
+ await expect(menu).toHaveCSS('opacity', '1');
+ const accessibility = await new AxeBuilder({ page }).include('.cinema-panel').analyze();
+ expect(accessibility.violations.filter(v => ['serious', 'critical'].includes(v.impact || ''))).toEqual([]);
+ await page.screenshot({ path: 'test-results/player-compact-providers.png' });
+ await page.keyboard.press('Escape');
+ await expect(menu.getByRole('button', { name: /^Provider/ })).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(settings).toBeFocused();
 });

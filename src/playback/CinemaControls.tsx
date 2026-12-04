@@ -1,5 +1,6 @@
+import { PlayerChoice } from './PlayerChoice';
 import { usePresence } from '../motion';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Play, Pause, Volume2, VolumeX, Maximize, Minimize, Settings2, Captions, SkipForward, PictureInPicture2 } from 'lucide-react';
 import type { AudioPreference, SkipInterval, SkipTimesResponse, SubtitleTrack } from '../../shared/api';
 import { apiRequest } from '../api';
@@ -73,6 +74,7 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
   const [renderedPanel, setRenderedPanel] = useState('');
   const { mounted, ...presence } = usePresence(Boolean(panel));
   useEffect(() => { if (panel) setRenderedPanel(panel); else if (!mounted) setRenderedPanel(''); }, [panel, mounted]);
+  useEffect(() => { if (panel && renderedPanel === panel) panelRef.current?.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus(); }, [panel, renderedPanel]);
   useEffect(() => {
     if (!panel) return;
     const dismiss = (event: PointerEvent) => {
@@ -82,6 +84,31 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     owner.addEventListener('pointerdown', dismiss);
     return () => owner.removeEventListener('pointerdown', dismiss);
   }, [panel, videoRef]);
+  useLayoutEffect(() => {
+    const surface = panelRef.current;
+    const container = surface?.parentElement;
+    const trigger = document.getElementById(renderedPanel === 'settings' ? 'player-settings' : 'player-captions');
+    if (!surface || !container || !trigger) return;
+    function anchor() {
+      if (!surface || !container || !trigger) return;
+      let left = 0;
+      let element: HTMLElement | null = trigger;
+      while (element && element !== container) {
+        left += element.offsetLeft;
+        element = element.offsetParent instanceof HTMLElement ? element.offsetParent : null;
+      }
+      if (element !== container) return;
+      const right = Math.max(16, Math.min(container.clientWidth - left - trigger.offsetWidth, container.clientWidth - surface.offsetWidth - 16));
+      surface.style.right = right + 'px';
+      const timeline = container.querySelector<HTMLElement>('.timeline');
+      if (timeline?.offsetParent === container) surface.style.bottom = (container.clientHeight - timeline.offsetTop + 12) + 'px';
+      surface.style.transformOrigin = (left + trigger.offsetWidth / 2 - (container.clientWidth - right - surface.offsetWidth)) + 'px bottom';
+    }
+    anchor();
+    const resize = new ResizeObserver(anchor);
+    resize.observe(container);
+    return () => resize.disconnect();
+  }, [renderedPanel]);
   const nextRef = useRef(next); nextRef.current = next;
   useEffect(() => {
     const element = videoRef.current; if (!element) return;
@@ -227,14 +254,13 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
       {note && <p role="status">{note}</p>}
       {renderedPanel && <section {...presence} ref={panelRef} className={"cinema-panel"+(renderedPanel==='subtitles'?' subtitle-panel':'')+(!panel?' is-closing':'')} aria-label={renderedPanel==='settings'?'Playback settings':'Subtitle settings'} onKeyDown={event => {if(event.key==='Escape'){setPanel('');document.getElementById(panel==='settings'?'player-settings':'player-captions')?.focus();}}}>
         {renderedPanel==='settings'? <>{children}</>: <>
-          <div className="language-choice" role="group" aria-label="Subtitles">
-            <p>Subtitles</p>
-            <div className="language-options">{[false,true].map(enabled=><button key={String(enabled)} type="button" aria-pressed={enabled?track>=0:track<0} disabled={enabled&&!tracks.length} onClick={()=>update({ subtitles: enabled })}>{enabled?'On':'Off'}</button>)}</div>
-          </div>
-          <div className="language-choice" role="group" aria-label="Audio">
-            <p>Audio</p>
-            <div className="language-options">{(['sub','dub'] as const).map(value=><button key={value} type="button" aria-pressed={audio===value} disabled={!audioAvailable[value]} onClick={()=>onAudioChange(value)}>{value==='sub'?'Sub':'Dub'}</button>)}</div>
-          </div>
+          <button type="button" className="player-menu-row subtitle-toggle" role="switch" aria-label="Subtitles" aria-checked={track >= 0} disabled={!tracks.length} onClick={() => update({ subtitles: track < 0 })}>
+            <span>Subtitles</span><span className="player-subtitle-switch" aria-hidden="true" />
+          </button>
+          <PlayerChoice<AudioPreference> label="Audio" value={audio} onChange={onAudioChange} options={[
+            { value: 'sub', label: 'Subtitled', disabled: !audioAvailable.sub },
+            { value: 'dub', label: 'Dubbed', disabled: !audioAvailable.dub },
+          ]} />
         </>}
       </section>}
       <div className="player-status-row">

@@ -1,0 +1,76 @@
+﻿<style>
+#episode-range-demo { --mw-text: light-dark(#211b20,#f5f3f2); --mw-muted: light-dark(#756b74,#aaa0aa); --mw-line: light-dark(#e6dfe5,#292329); --mw-surface: light-dark(#f5f0f3,#191419); --mw-accent: light-dark(#a74768,#e7a0b4); color:var(--mw-text); font:14px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height:490px; }
+#episode-range-demo * { box-sizing:border-box; }
+#episode-range-demo button, #episode-range-demo input { font:inherit; color:inherit; }
+#episode-range-demo button { cursor:pointer; }
+#episode-range-demo .tabs { display:flex; flex-wrap:wrap; gap:28px; border-bottom:1px solid var(--mw-line); }
+#episode-range-demo .tab { background:none; border:0; padding:12px 0 16px; color:var(--mw-muted); }
+#episode-range-demo .tab.active { color:var(--mw-text); box-shadow:0 2px var(--mw-accent); font-weight:600; }
+#episode-range-demo .count { margin-left:7px; color:var(--mw-muted); font-size:12px; }
+#episode-range-demo .toolbar { display:flex; justify-content:flex-end; padding-block:20px; }
+#episode-range-demo .range-controls { position:relative; display:flex; align-items:center; gap:4px; }
+#episode-range-demo .arrow, #episode-range-demo .range-trigger { display:inline-flex; justify-content:center; align-items:center; gap:12px; height:36px; border:0; border-radius:6px; background:transparent; padding:0 10px; }
+#episode-range-demo .range-trigger { background:var(--mw-surface); font-variant-numeric:tabular-nums; min-width:100px; }
+#episode-range-demo .arrow:disabled { opacity:.25; cursor:default; }
+#episode-range-demo button:hover:not(:disabled) { color:var(--mw-accent); }
+#episode-range-demo .range-menu { position:absolute; top:44px; right:0; z-index:2; width:280px; border:1px solid var(--mw-line); border-radius:10px; padding:12px; background:var(--mw-surface); box-shadow:0 12px 32px #0003; transform-origin:calc(100% - 65px) top; transition:opacity 160ms cubic-bezier(.23,1,.32,1),transform 160ms cubic-bezier(.23,1,.32,1); }
+#episode-range-demo .range-menu[hidden] { display:none; }
+@starting-style { #episode-range-demo .range-menu { opacity:0; transform:scale(.97); } }
+#episode-range-demo .jump { display:flex; gap:8px; padding-bottom:12px; border-bottom:1px solid var(--mw-line); margin-bottom:8px; }
+#episode-range-demo .jump input { width:100%; min-width:0; border:0; background:transparent; height:36px; padding:0 8px; font-size:14px; }
+#episode-range-demo .jump button { border:0; border-radius:5px; background:var(--mw-line); padding:0 12px; }
+#episode-range-demo .ranges { display:grid; grid-template-columns:1fr 1fr; gap:4px; }
+#episode-range-demo .range-choice { min-height:40px; padding:8px; border:0; border-radius:5px; text-align:left; background:transparent; font-variant-numeric:tabular-nums; }
+#episode-range-demo .range-choice[aria-pressed=true] { color:var(--mw-accent); background:color-mix(in srgb,var(--mw-accent) 12%,transparent); }
+#episode-range-demo .episodes { display:grid; grid-template-columns:1fr 1fr; gap:0 24px; }
+#episode-range-demo .episode { display:flex; gap:16px; align-items:center; min-height:76px; border-bottom:1px solid var(--mw-line); }
+#episode-range-demo .episode-number { width:28px; color:var(--mw-muted); font-size:12px; font-variant-numeric:tabular-nums; }
+#episode-range-demo .episode-text { flex:1; }
+#episode-range-demo .duration { color:var(--mw-muted); font-size:12px; }
+#episode-range-demo .play { color:var(--mw-muted); }
+#episode-range-demo svg { width:16px; height:16px; }
+#episode-range-demo .status { min-height:24px; color:var(--mw-muted); font-size:12px; }
+@media(max-width:480px) { #episode-range-demo .tabs { gap:16px; } #episode-range-demo .tab { font-size:12px; } #episode-range-demo .episodes { grid-template-columns:1fr; } #episode-range-demo .episode { min-height:60px; } #episode-range-demo .arrow, #episode-range-demo .range-trigger { min-height:44px; } #episode-range-demo .range-menu { top:52px; } }
+@media(prefers-reduced-motion:reduce) { #episode-range-demo .range-menu { transition:none; transform:none; } }
+</style>
+<div id="episode-range-demo">
+  <div class="tabs"><button class="tab active" aria-current="page">Episodes <span class="count">1184</span></button><span class="tab">Characters</span><span class="tab">Related</span><span class="tab">Discussions</span></div>
+  <div class="toolbar"><div class="range-controls">
+    <button class="arrow previous" aria-label="Previous episode range" disabled><span aria-hidden="true">‹</span></button>
+    <button class="range-trigger" aria-label="Choose episode range" aria-expanded="true" aria-controls="episode-range-menu"><span class="range-value">1–24</span><span aria-hidden="true">⌄</span></button>
+    <button class="arrow next" aria-label="Next episode range"><span aria-hidden="true">›</span></button>
+    <div class="range-menu" id="episode-range-menu" role="group" aria-label="Episode ranges">
+      <form class="jump"><label style="display:contents"><span style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)">Jump to episode</span><input type="number" min="1" max="1184" placeholder="Jump to episode…" aria-label="Jump to episode"></label><button type="submit">Go</button></form>
+      <div class="ranges"></div><div class="status" role="status"></div>
+    </div>
+  </div></div>
+  <div class="episodes" aria-live="polite"></div>
+</div>
+<script>
+(() => {
+ const root=document.getElementById('episode-range-demo');
+ const menu=root.querySelector('.range-menu'), trigger=root.querySelector('.range-trigger');
+ let index=0;
+ const saved=window.openai?.widgetState; if(Number.isInteger(saved?.modelContent?.rangeIndex)) index=Math.max(0,Math.min(49,saved.modelContent.rangeIndex));
+ const range=i=>`${i*24+1}–${Math.min(1184,(i+1)*24)}`;
+ function save(){window.openai?.setWidgetState?.({modelContent:{rangeIndex:index},privateContent:{}})?.catch(()=>{});}
+ function render(){
+  root.querySelector('.range-value').textContent=range(index);
+  root.querySelector('.previous').disabled=index===0;
+  root.querySelector('.next').disabled=index===49;
+  const start=Math.max(0,Math.min(44,index-2));
+  root.querySelector('.ranges').innerHTML=Array.from({length:6},(_,n)=>`<button class="range-choice" type="button" data-index="${start+n}" aria-pressed="${start+n===index}">${range(start+n)}</button>`).join('');
+  root.querySelector('.episodes').innerHTML=Array.from({length:6},(_,n)=>{const ep=index*24+n+1;return ep>1184?'':`<div class="episode"><span class="episode-number">${String(ep).padStart(2,'0')}</span><div class="episode-text">Episode ${ep}<div class="duration">24 min</div></div><span class="play" aria-hidden="true">▷</span></div>`}).join('');
+ }
+ function toggle(open){menu.hidden=!open;trigger.setAttribute('aria-expanded',String(open));}
+ trigger.onclick=()=>toggle(menu.hidden);
+ root.querySelector('.previous').onclick=()=>{index--;render();save();};
+ root.querySelector('.next').onclick=()=>{index++;render();save();};
+ root.querySelector('.ranges').onclick=e=>{const button=e.target.closest('[data-index]');if(!button)return; index=Number(button.dataset.index);render();toggle(false);save();};
+ root.querySelector('.jump').onsubmit=e=>{e.preventDefault();const input=root.querySelector('input');const ep=Number(input.value);if(!Number.isInteger(ep)||ep<1||ep>1184){input.reportValidity();return;}index=Math.floor((ep-1)/24);render();toggle(false);save();};
+ root.onkeydown=e=>{if(e.key==='Escape'){toggle(false);trigger.focus();}};
+ document.addEventListener('click',e=>{if(!root.querySelector('.range-controls').contains(e.target))toggle(false);});
+ window.addEventListener('openai:set_globals',e=>{const next=e.detail?.globals?.widgetState?.modelContent?.rangeIndex;if(Number.isInteger(next)){index=Math.max(0,Math.min(49,next));render();}});
+ render();
+})();
+</script>
