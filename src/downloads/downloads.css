@@ -26,6 +26,14 @@
 .series-download .series-download-button { width: 44px; min-width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
 .series-download .series-download-button[data-state='downloading'] { opacity: 1; color: var(--pink); }
 .download-percentage { font-size: 11px; font-variant-numeric: tabular-nums; }
+.download-state-icon { display: grid; place-items: center; }
+.download-remove-icon { display: none; }
+.series-download-button:not(:disabled):has(.download-remove-icon):focus-visible .download-state-icon { display: none; }
+.series-download-button:not(:disabled):focus-visible .download-remove-icon { display: block; }
+@media (hover: hover) and (pointer: fine) {
+  .series-download-button:not(:disabled):has(.download-remove-icon):hover .download-state-icon { display: none; }
+  .series-download-button:not(:disabled):hover .download-remove-icon { display: block; }
+}
 .series-download .is-downloaded { color: var(--pink); }
 .download-inline-error { position: absolute; top: 100%; left: 0; min-width: 220px; max-width: 300px; margin-top: 8px; color: #f4a6ad; font-size: 12px; }
 .download-location { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }

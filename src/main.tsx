@@ -1,6 +1,8 @@
+import { EpisodeRange } from './EpisodeRange';
+import { SearchCategories } from './SearchCategories';
 import { AnimeTitle } from './AnimeTitle';
 import { SeriesMetadata } from './SeriesMetadata';
-import { Link, useMotionAllowed } from './navigation';
+import { Link } from './navigation';
 import { ContinueCard } from './ContinueCard';
 import { EditableHomeRow, HomeEditingBar, homeRowNames } from './HomeEditing';
 import { moveHomeRow, type HomeRowId } from './homeLayout';
@@ -16,19 +18,19 @@ void checkDesktopUpdates().catch(() => {});
 import { DocumentScrollbar } from './DocumentScrollbar';
 import React, { Component, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { createBrowserRouter, RouterProvider, NavLink as RouterNavLink, Outlet, useLocation, useNavigate, useViewTransitionState, useParams, useSearchParams, type NavLinkProps } from 'react-router-dom';
+import { createBrowserRouter, RouterProvider, NavLink, Outlet, useLocation, useNavigate, useViewTransitionState, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Info, Play, Search, X } from 'lucide-react';
 import { Skeleton, SkeletonBox, SkulletProvider } from 'skullet/react';
 import { cachedAnime, curated, fetchAnime, fetchCatalog, type Anime } from './catalog';
 import { heroFraming } from './artwork';
 import { featuredHero } from './featured';
-import { HeroMetadata } from './HeroMetadata';
+import { HeroMetadata, RatingBadge, PopularityBadge, EpisodesBadge, YearBadge } from './HeroMetadata';
 import { emptyLibrary, episodeNumber, libraryStatus, type Library, type Progress } from './library';
 import { AccountProvider, useAccount } from './AccountContext';
 import './styles.css';
 import { PreferencesProvider, usePreferences } from './PreferencesContext';
 import { ProfileMenu } from './ProfileMenu';
-import { ListStatus } from './ListStatus';
+import { ListStatus, listStatusLabels } from './ListStatus';
 import { FavouriteButton } from './FavouriteButton';
 import { SettingsPage } from './settings/SettingsPage';
 import { ScrollArea, ScrollFades } from './ScrollArea';
@@ -43,10 +45,6 @@ import './motion.css';
 type LibraryContextValue = { library: Library; toggle: (anime: Anime) => void; update: (progress: Progress) => void };
 const LibraryContext = React.createContext<LibraryContextValue>({ library: emptyLibrary, toggle: () => {}, update: () => {} });
 const useLibrary = () => React.useContext(LibraryContext);
-
-function NavLink(props: NavLinkProps) {
-  return <RouterNavLink {...props} viewTransition={useMotionAllowed()} />;
-}
 
 function Artwork({ src, alt = '', className = '', eager = false, fallback }: { src: string; alt?: string; className?: string; eager?: boolean; fallback?: React.ReactNode }) {
   const image = useRef<HTMLImageElement>(null);
@@ -63,7 +61,11 @@ function Artwork({ src, alt = '', className = '', eager = false, fallback }: { s
   return <div className={`artwork-frame ${className ? `${className}-frame` : ''}`} aria-busy={loading || undefined}>{failed ? fallback ?? <span className="art-fallback" role="img" aria-label={alt || 'Artwork unavailable'}></span> : <img key={src} draggable={false} ref={image} className={`artwork ${loadedSource === src ? 'is-ready' : 'is-loading'} ${className}`} src={src} alt={alt} width={600} height={900} fetchPriority={eager ? 'high' : undefined} loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={revealImage} onError={() => setFailedSource(src)} />}{loading && <SkeletonBox className="artwork-loading" width="100%" height="100%" radius="inherit" />}</div>;
 }
 
+const browseMemory = { query: '', draft: '' };
+
 function Header() {
+  const location = useLocation();
+  const browseQuery = location.pathname === '/browse' ? location.search.slice(1) : browseMemory.query;
   const { data } = useDownloads();
   const hasDownloads = downloadedTitles(data?.downloads ?? []).length > 0;
   return <>
@@ -75,7 +77,7 @@ function Header() {
       </Link>
       <nav aria-label="Main navigation">
         <NavLink to="/" end>Discover</NavLink>
-        <NavLink to="/browse">Search</NavLink>
+        <NavLink to={`/browse${browseQuery ? `?${browseQuery}` : ''}`}>Search</NavLink>
         <NavLink to="/list">My List</NavLink>
         {hasDownloads && <NavLink to="/library">Library</NavLink>}
       </nav>
@@ -85,18 +87,31 @@ function Header() {
   </>;
 }
 
-function Poster({ anime, showYear = false, watching = false, progress }: { anime: Anime; showYear?: boolean; watching?: boolean; progress?: Progress }) {
+function Poster({ anime, showYear = false, showBadges = false, watching = false, progress }: { anime: Anime; showYear?: boolean; showBadges?: boolean; watching?: boolean; progress?: Progress }) {
   const { preferences } = usePreferences();
+  const { statusFor } = useAccount();
+  const listStatus = showBadges ? statusFor(anime) : null;
   const percent = progress ? Math.min(100, Math.max(0, Math.round(progress.time / progress.duration * 100))) : 0;
   return <article className="poster">
     <Link to={'/anime/' + anime.id} className="poster-link">
-      <div className="poster-image"><Artwork src={anime.cover} />{(watching || progress) && <div className="poster-playback">
+      <div className="poster-image"><Artwork src={anime.cover} />
+        {showBadges && <>
+          <div className="poster-metadata">
+            <div className="poster-top-shade" aria-hidden="true" />
+            {listStatus && <span className="metadata-chip metadata-status">{listStatusLabels[listStatus]}</span>}
+            <div className="poster-metadata-reveal">
+              <RatingBadge anime={anime} />
+              <PopularityBadge anime={anime} />
+              <EpisodesBadge anime={anime} />
+              <YearBadge anime={anime} />
+            </div>
+          </div>
+        </>}{(watching || progress) && <div className="poster-playback">
         <span className="poster-episode">Episode {progress?.episode || 1}</span>
         <span className="progress-track" role="progressbar" aria-label={`${anime.title} episode progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ width: `${percent}%` }} /></span>
       </div>}</div>
       <h3><AnimeTitle anime={anime} /></h3>
-      {(showYear || preferences.showYears) && anime.year > 0 && <p>{anime.year}</p>}
-    </Link>
+      {!showBadges && (showYear || preferences.showYears) && anime.year > 0 && <p>{anime.year}</p>}    </Link>
   </article>;
 }
 
@@ -274,15 +289,19 @@ function Home() {
 
 function Browse() {
   const [params, setParams] = useSearchParams();
+  const latestParams = useRef(params);
+  useEffect(() => { latestParams.current = params; }, [params]);
   const search = params.get('search') || '';
   const genre = params.get('genre') || '';
-  const [input, setInput] = useState(search);
+  const [input, setInput] = useState(() => params.toString() === browseMemory.query ? browseMemory.draft : search);
+  useEffect(() => { browseMemory.query = params.toString(); browseMemory.draft = input; }, [params, input]);
   const [items, setItems] = useState<Anime[]>([]);
   const [resultQuery, setResultQuery] = useState<{ search: string; genre: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [offline, setOffline] = useState(false);
   const [retry, setRetry] = useState(0);
-  useEffect(() => setInput(search), [search]);
+  const previousSearch = useRef(search);
+  useEffect(() => { if (previousSearch.current !== search) setInput(search); previousSearch.current = search; }, [search]);
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true);
@@ -301,11 +320,24 @@ function Browse() {
   }, [search, genre, retry]);
   const pending = loading || resultQuery?.search !== search || resultQuery?.genre !== genre;
   function updateParam(key: string, value: string) {
-    const next = new URLSearchParams(params);
+    const next = new URLSearchParams(latestParams.current);
+    next.delete('rating');
     if (value) next.set(key, value); else next.delete(key);
+    latestParams.current = next;
     setParams(next);
   }
-  return <div className="content-wrap page-content"><h1 className="page-title">Search</h1><form className="search-form" role="search" onSubmit={event => { event.preventDefault(); updateParam('search', input.trim()); }}><Search aria-hidden="true" size={21} /><label className="sr-only" htmlFor="anime-search">Search anime</label><input id="anime-search" name="search" type="search" autoComplete="off" placeholder="Search anime…" value={input} onChange={event => setInput(event.target.value)} autoFocus={params.has('search') && window.matchMedia('(min-width: 761px)').matches} />{input && <button type="button" className="icon-button" aria-label="Clear search" onClick={() => { setInput(''); updateParam('search', ''); }}><X aria-hidden="true" size={18} /></button>}<button type="submit" className="button primary">Search</button></form><div className="browse-toolbar"><div className="genre-options" aria-label="Filter by genre">{['', 'Action', 'Adventure', 'Drama', 'Fantasy', 'Romance', 'Slice of Life', 'Sci-Fi'].map(value => <button key={value} className={genre === value ? 'selected' : ''} aria-pressed={genre === value} onClick={() => updateParam('genre', value)}>{value || 'All genres'}</button>)}</div></div><div className="results-heading"><h2>{resultQuery?.search ? `Results for “${resultQuery.search}”` : resultQuery?.genre || 'Anime'}</h2><span role="status" aria-live="polite">{pending ? 'Loading…' : `${items.length} titles${offline ? ' · cached' : ''}`}</span></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}<div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showYear />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div></div>;
+  return <div className="content-wrap page-content browse-page">
+    <header className="browse-intro">
+      <form className="search-form" role="search" onSubmit={event => { event.preventDefault(); updateParam('search', input.trim()); }}><Search aria-hidden="true" size={21} /><label className="sr-only" htmlFor="anime-search">Search anime</label><input id="anime-search" name="search" type="search" enterKeyHint="search" autoComplete="off" placeholder="Search anime…" value={input} onChange={event => setInput(event.target.value)} autoFocus={params.has('search') && window.matchMedia('(min-width: 761px)').matches} /></form>
+      <SearchCategories genre={genre} select={value => updateParam('genre', value)} />
+    </header>
+    <div className="browse-layout">
+
+      <section className="browse-catalog" aria-label="Anime results">
+        <div className="results-heading"><h1 aria-live="polite">{resultQuery?.search ? `${items.length} Results for "${resultQuery.search}"` : resultQuery?.genre || 'Browse anime'}</h1><span className="sr-only" role="status">{pending ? 'Loading…' : ''}</span></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}<div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div>
+      </section>
+    </div>
+  </div>;
 }
 
 function DownloadLibrary() {
@@ -372,6 +404,7 @@ function SeriesContent({ anime }: { anime: Anime }) {
   const { library } = useLibrary();
   const [tab, setTab] = useState('Episodes');
   const [episodePage, setEpisodePage] = useState(0);
+  const [jumpEpisode, setJumpEpisode] = useState<number | null>(null);
   const [synopsisExpanded, setSynopsisExpanded] = useState(false);
   const [detailsExpanded, setDetailsExpanded] = useState(false);
   const progress = library.progress.find(item => item.anime.id === anime.id);
@@ -380,9 +413,17 @@ function SeriesContent({ anime }: { anime: Anime }) {
   const streamingEpisodes = availableEpisodes(availability.data, preferences.audio, preferences.providerFallback ? 'auto' : preferences.provider);
   const episodeNumbers = streamingEpisodes.length ? streamingEpisodes : Array.from({ length: anime.episodes || 0 }, (_, index) => index + 1);
   const count = episodeNumbers.length;
+  const selectedEpisodePage = Math.min(episodePage, Math.max(0, Math.ceil(count / 24) - 1));
   const episodeKey = episodeNumbers.join(',');
   useEffect(() => setEpisodePage(0), [anime.id, episodeKey]);
-  return <><section className="detail-hero" data-player-return={returningToSeries || undefined} style={heroFraming(anime.id)}><Artwork className="hero-art" src={anime.banner || anime.cover} eager /><Artwork className="detail-mobile-art" src={anime.cover} eager /><div className="hero-shade" /><div className="content-wrap detail-heading"><h1><AnimeTitle anime={anime} /></h1><SeriesMetadata anime={anime} /><HeroMetadata anime={anime} detailed /></div></section><div className="content-wrap detail-content"><div className="hero-actions detail-actions"><Link className="button primary" to={`/watch/${anime.id}/${progress?.episode || streamingEpisodes[0] || 1}`}><Play aria-hidden="true" size={17} fill="currentColor" />{progress ? `Resume episode ${progress.episode}` : `Watch episode ${streamingEpisodes[0] || 1}`}</Link><ListStatus anime={anime} /><FavouriteButton mediaId={anime.id} /><DownloadButton anime={anime} /></div><button className="series-details-toggle" aria-expanded={detailsExpanded} aria-controls="series-facts" onClick={() => setDetailsExpanded(!detailsExpanded)}>Synopsis<ChevronRight aria-hidden="true" size={16} /></button><SeriesFacts expanded={detailsExpanded} synopsisExpanded={synopsisExpanded}><div><p id="series-synopsis" className="synopsis-copy expanded">{!synopsisExpanded && anime.description.length > 240 ? anime.description.slice(0, 240).replace(/\s+\S*$/, '') + '\u2026' : anime.description || 'Synopsis unavailable.'}</p>{anime.description.length > 240 && <button className="synopsis-toggle" aria-expanded={synopsisExpanded} aria-controls="series-synopsis" onClick={() => setSynopsisExpanded(!synopsisExpanded)}>{synopsisExpanded ? 'Show less' : 'Show more'}</button>}</div></SeriesFacts><div className="detail-tabs" role="tablist" aria-label="Series information">{['Episodes', 'Characters', 'Related', 'Discussions'].map(value => <button role="tab" key={value} id={`tab-${value}`} aria-selected={tab === value} aria-controls="series-panel" tabIndex={tab === value ? 0 : -1} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); const tabs = ['Episodes', 'Characters', 'Related', 'Discussions']; const next = tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : 3)) % 4]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); } }} onClick={() => setTab(value)}>{value}{value === 'Episodes' && count ? <span>{count}</span> : null}</button>)}</div><section id="series-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="series-panel">{tab === 'Episodes' ? <>{count > 24 && <select className="episode-range" aria-label="Episode range" value={episodePage} onChange={event => setEpisodePage(Number(event.target.value))}>{Array.from({ length: Math.ceil(count / 24) }, (_, index) => <option key={index} value={index}>Episodes {episodeNumbers[index * 24]}–{episodeNumbers[Math.min(count, (index + 1) * 24) - 1]}</option>)}</select>}{count ? <div className="episodes-grid">{episodeNumbers.slice(episodePage * 24, (episodePage + 1) * 24).map(episode => {
+  useEffect(() => {
+    if (jumpEpisode === null) return;
+    const link = document.querySelector<HTMLAnchorElement>(`#series-panel a[href="/watch/${anime.id}/${jumpEpisode}"]`);
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: 'nearest' });
+    setJumpEpisode(null);
+  }, [jumpEpisode, episodePage, anime.id]);
+  return <><section className="detail-hero" data-player-return={returningToSeries || undefined} style={heroFraming(anime.id)}><Artwork className="hero-art" src={anime.banner || anime.cover} eager /><Artwork className="detail-mobile-art" src={anime.cover} eager /><div className="hero-shade" /><div className="content-wrap detail-heading"><h1><AnimeTitle anime={anime} /></h1><SeriesMetadata anime={anime} /><HeroMetadata anime={anime} detailed /></div></section><div className="content-wrap detail-content"><div className="hero-actions detail-actions"><Link className="button primary" to={`/watch/${anime.id}/${progress?.episode || streamingEpisodes[0] || 1}`}><Play aria-hidden="true" size={17} fill="currentColor" />{progress ? `Resume episode ${progress.episode}` : `Watch episode ${streamingEpisodes[0] || 1}`}</Link><ListStatus anime={anime} /><FavouriteButton mediaId={anime.id} /><DownloadButton anime={anime} /></div><button className="series-details-toggle" aria-expanded={detailsExpanded} aria-controls="series-facts" onClick={() => setDetailsExpanded(!detailsExpanded)}>Synopsis<ChevronRight aria-hidden="true" size={16} /></button><SeriesFacts expanded={detailsExpanded} synopsisExpanded={synopsisExpanded}><div><p id="series-synopsis" className="synopsis-copy expanded">{!synopsisExpanded && anime.description.length > 240 ? anime.description.slice(0, 240).replace(/\s+\S*$/, '') + '\u2026' : anime.description || 'Synopsis unavailable.'}</p>{anime.description.length > 240 && <button className="synopsis-toggle" aria-expanded={synopsisExpanded} aria-controls="series-synopsis" onClick={() => setSynopsisExpanded(!synopsisExpanded)}>{synopsisExpanded ? 'Show less' : 'Show more'}</button>}</div></SeriesFacts><div className="detail-tabs" role="tablist" aria-label="Series information">{['Episodes', 'Characters', 'Related', 'Discussions'].map(value => <button role="tab" key={value} id={`tab-${value}`} aria-selected={tab === value} aria-controls="series-panel" tabIndex={tab === value ? 0 : -1} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); const tabs = ['Episodes', 'Characters', 'Related', 'Discussions']; const next = tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : 3)) % 4]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); } }} onClick={() => setTab(value)}>{value}{value === 'Episodes' && count ? <span>{count}</span> : null}</button>)}</div><section id="series-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="series-panel">{tab === 'Episodes' ? <>{count > 24 && <EpisodeRange key={anime.id} episodes={episodeNumbers} page={selectedEpisodePage} change={setEpisodePage} jump={episode => { setEpisodePage(Math.floor(episodeNumbers.indexOf(episode) / 24)); setJumpEpisode(episode); }} />}{count ? <div className="episodes-grid">{episodeNumbers.slice(selectedEpisodePage * 24, (selectedEpisodePage + 1) * 24).map(episode => {
   const artwork = anime.episodeArtwork?.find(item => item.number === episode);
   const current = progress?.episode === episode;
   const percent = progress && episode < progress.episode ? 100 : current ? Math.min(100, Math.max(0, progress.time / progress.duration * 100)) : 0;

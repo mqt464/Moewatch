@@ -24,7 +24,7 @@ assert(verify(null, createHash('blake2b512').update(bytes).digest(), key, raw.su
 assert(lines[2].startsWith('trusted comment: '));
 assert(verify(null, Buffer.concat([raw.subarray(10), Buffer.from(lines[2].slice('trusted comment: '.length))]), key, Buffer.from(lines[3], 'base64')), 'Invalid signature comment');
 const url = `https://github.com/mqt464/Moewatch/releases/download/${tag}/${basename(installer)}`;
-writeFileSync(join(dirname(installer), 'latest.json'), JSON.stringify({ version, notes: 'Improve HLS recovery from temporary failures, automatic provider fallback, fullscreen across episodes and AniList favourite state.', pub_date: new Date().toISOString(), platforms: {
+writeFileSync(join(dirname(installer), 'latest.json'), JSON.stringify({ version, notes: 'Refresh search with category filters and poster badges, add episode range navigation, resume interrupted downloads and improve player cleanup.', pub_date: new Date().toISOString(), platforms: {
   'windows-x86_64': { signature, url }, 'windows-x86_64-nsis': { signature, url },
 } }, null, 2) + '\n');
 console.log(`Verified updater signature and manifest for ${tag}`);

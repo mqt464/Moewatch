@@ -105,9 +105,65 @@ test('completed download uses an icon and can return to the undownloaded state',
   const button = page.locator('.series-download-button');
   await expect(button).toHaveAttribute('data-state', 'downloaded');
   await expect(button).toHaveText('');
+  await expect(button.locator('.download-remove-icon')).toBeHidden();
+  await button.hover();
+  await expect(button.locator('.download-remove-icon')).toBeVisible();
+  await expect(button.locator('.download-state-icon')).toBeHidden();
   await page.getByRole('button', { name: `Remove download of ${anime.title}` }).click();
   await expect(button).toHaveAttribute('data-state', 'undownloaded');
   await expect(page.locator('.downloads-trigger')).toHaveCount(0);
+});
+
+test('active downloads show cancel on hover and remove the queue after cancellation', async ({ page }) => {
+  await fixture(page);
+  await page.goto(`/anime/${anime.id}`);
+  const button = page.locator('.series-download-button');
+  await button.click();
+  await expect(button).toHaveAttribute('data-state', 'downloading');
+  await expect(button).toBeEnabled();
+  await button.hover();
+  await expect(button.locator('.download-remove-icon')).toBeVisible();
+  await expect(button).toHaveAccessibleName(`Cancel download of ${anime.title}, 25%`);
+  await button.click();
+  await expect(button).toHaveAttribute('data-state', 'undownloaded');
+  await expect(page.locator('.downloads-trigger')).toHaveCount(0);
+});
+
+test('failed cancellation keeps the job and allows another attempt', async ({ page }) => {
+  await fixture(page);
+  await page.route(`**/api/v1/downloads/${id}`, route => route.fulfill({ status: 500, json: { error: { code: 'INTERNAL_ERROR', message: 'Removal failed' } } }));
+  await page.goto(`/anime/${anime.id}`);
+  const button = page.locator('.series-download-button');
+  await button.click();
+  await expect(button).toHaveAttribute('data-state', 'downloading');
+  await button.click();
+  await expect(page.getByRole('alert')).toContainText('Removal failed');
+  await expect(button).toBeEnabled();
+  await expect(button).toHaveAttribute('data-state', 'downloading');
+});
+
+test('cancellation disables the button until deletion finishes', async ({ page }) => {
+  await fixture(page);
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let deletes = 0;
+  await page.route(`**/api/v1/downloads/${id}`, async route => {
+    deletes++;
+    await pending;
+    await route.fallback();
+  });
+  try {
+    await page.goto(`/anime/${anime.id}`);
+    const button = page.locator('.series-download-button');
+    await button.click();
+    await expect(button).toHaveAttribute('data-state', 'downloading');
+    await button.click();
+    await expect(button).toBeDisabled();
+    expect(deletes).toBe(1);
+    release();
+    await expect(button).toHaveAttribute('data-state', 'undownloaded');
+    await expect(button).toBeEnabled();
+  } finally { release(); }
 });
 
 test('local storage includes other disk usage and unused space', async ({ page }) => {

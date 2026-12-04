@@ -42,7 +42,7 @@ test('series episode art, synopsis disclosure and range navigation work at mobil
   await expect(page.locator('.episode-row').first()).toContainText("The Journey's End");
   await expect(page.locator('.episode-image').first().locator('img')).toHaveAttribute('src', '/artwork/1-banner.jpg');
   await expect(page.locator('.episode-row').nth(1).locator('.episode-placeholder')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Episode range' }).selectOption('1');
+  await page.getByRole('button', { name: 'Next episode range', exact: true }).click();
   await expect(page.locator('.episode-row').first()).toHaveAttribute('href', '/watch/154587/25');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -118,4 +118,57 @@ test('hero has plain genre links and a release status chip', async ({ page }) =>
   await link.click();
   await expect(page).toHaveURL('/browse?' + new URLSearchParams({ genre }));
   await expect(page.getByRole('button', { name: genre, exact: true })).toHaveAttribute('aria-pressed', 'true');
+});
+
+for (const touch of [false, true]) test.describe('episode range controls, touch: ' + touch, () => {
+  test.use({ hasTouch: touch, isMobile: touch, viewport: touch ? { width: 390, height: 844 } : { width: 1440, height: 1000 } });
+  test('long series supports ranges, jump validation, and boundary controls', async ({ page }) => {
+    await page.route('**/api/v1/**', route => new URL(route.request().url()).pathname.endsWith('/anime/154587')
+      ? route.fulfill({ json: { anime: { ...curated[0], episodes: 1184 } } }) : route.abort());
+    await page.goto('/anime/154587');
+    const previous = page.getByRole('button', { name: 'Previous episode range', exact: true });
+    const next = page.getByRole('button', { name: 'Next episode range', exact: true });
+    const trigger = page.getByRole('button', { name: /^Episode range:/ });
+    const popup = page.getByRole('dialog', { name: 'Choose episode range' });
+    await expect(previous).toBeDisabled();
+    await expect(trigger).toHaveText('1–24');
+    await next.click();
+    await expect(page.locator('.episode-row').first()).toHaveAttribute('href', '/watch/154587/25');
+    await trigger.click();
+    await expect(popup).toBeVisible();
+    const field = page.getByRole('textbox', { name: 'Jump to episode' });
+    await expect(field).toBeFocused();
+    await expect(field).toHaveCSS('outline-style', 'none');
+    await expect(popup.locator('.episode-jump')).toHaveCSS('border-bottom-color', 'rgb(231, 160, 180)');
+    await expect(popup.getByRole('button', { name: '25–48', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await field.fill('1185');
+    await field.press('Enter');
+    await expect(popup).toBeVisible();
+    await field.fill('500');
+    await field.press('Enter');
+    await expect(popup).toBeHidden();
+    await expect(page.locator('.episode-row').first()).toHaveAttribute('href', '/watch/154587/481');
+    await expect(page.locator('a.episode-row[href="/watch/154587/500"]')).toBeFocused();
+    await trigger.click();
+    await expect(popup).toBeVisible();
+    await expect(popup).toHaveCSS('opacity', '1');
+    const fixedTop = await popup.evaluate(element => element.getBoundingClientRect().top);
+    await page.evaluate(() => window.scrollBy(0, 80));
+    await expect.poll(() => popup.evaluate(element => element.getBoundingClientRect().top)).toBe(fixedTop);
+    const bounds = await popup.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(touch ? 390 : 1440);
+    await page.screenshot({ path: 'test-results/episode-range-' + touch + '.png', fullPage: false });
+    await popup.getByRole('button', { name: '1177–1184', exact: true }).click();
+    await expect(trigger).toBeFocused();
+    await expect(page.locator('.episode-row')).toHaveCount(8);
+    await expect(next).toBeDisabled();
+    await previous.click();
+    await expect(next).toBeEnabled();
+    await trigger.click();
+    await page.keyboard.press('Escape');
+    await expect(popup).toBeHidden();
+    await expect(trigger).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
 });

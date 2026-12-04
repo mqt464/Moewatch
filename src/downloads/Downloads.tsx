@@ -1,7 +1,7 @@
 import { usePresence } from '../motion';
 ﻿import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { CircleCheck, Download } from 'lucide-react';
+import { CircleCheck, Download, X } from 'lucide-react';
 import type { Anime } from '../catalog';
 import type { DownloadSeries } from '../../shared/downloads';
 import { apiRequest } from '../api';
@@ -28,17 +28,19 @@ export function DownloadButton({ anime }: { anime: Anime }) {
   const downloading = busy || active;
   const percent = active ? Math.min(99, Math.floor(seriesProgress(job!) * 100)) : 0;
   async function download() {
+    if (busy) return;
     setBusy(true); setError('');
     try {
-      if (complete && job) await apiRequest(`/downloads/${job.id}`, { method: 'DELETE' });
+      if ((active || complete) && job) await apiRequest(`/downloads/${job.id}`, { method: 'DELETE' });
       else await apiRequest('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ animeId: anime.id, audio: preferences.audio, provider: preferences.provider, fallback: preferences.providerFallback, quality: preferences.downloadQuality }) });
       await refresh();
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Download could not be updated.'); }
     finally { setBusy(false); }
   }
-  const label = active ? `Downloading ${anime.title}, ${percent}%` : complete ? `Remove download of ${anime.title}` : `Download all available episodes of ${anime.title}`;
-  return <div className="series-download"><button type="button" className={`button secondary series-download-button${complete ? ' is-downloaded' : ''}`} data-state={downloading ? 'downloading' : complete ? 'downloaded' : 'undownloaded'} disabled={downloading || loading} onClick={() => void download()} aria-label={label} aria-busy={downloading} title={label}>
-    {downloading ? <span className="download-percentage">{percent}%</span> : complete ? <CircleCheck size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}
+  const label = active ? `Cancel download of ${anime.title}, ${percent}%` : complete ? `Remove download of ${anime.title}` : `Download all available episodes of ${anime.title}`;
+  return <div className="series-download"><button type="button" className={`button secondary series-download-button${complete ? ' is-downloaded' : ''}`} data-state={downloading ? 'downloading' : complete ? 'downloaded' : 'undownloaded'} disabled={busy || loading} onClick={() => void download()} aria-label={label} aria-busy={busy} title={label}>
+    <span className="download-state-icon">{downloading ? <span className="download-percentage">{percent}%</span> : complete ? <CircleCheck size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}</span>
+    {(active || complete) && <X className="download-remove-icon" size={20} aria-hidden="true" />}
   </button>{error && <p className="download-inline-error" role="alert">{error}</p>}</div>;
 }
 

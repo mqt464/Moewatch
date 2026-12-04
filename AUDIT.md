@@ -1,3 +1,24 @@
+## Version 0.1.19 audit
+
+What this change does: Refreshes search with category tabs and reusable poster badges, remembers unfinished searches, and adds episode ranges and jumping. Makes active downloads cancellable, resumes interrupted transfers, keeps audio settings on each device, and unloads failed HLS players.
+
+Reviewed the pending changes and connected catalog, download, media, storage, playback and navigation flows for one desktop host with a small number of trusted LAN clients. No confirmed release-blocking findings. No application-code edits made during review.
+
+Should fix:
+
+1. Score filtering has no UI caller (src/catalog.ts:77, server/app.ts:411, server/catalog/anilist.ts:30).
+   - What this is: The catalog API now accepts a minimum community score.
+   - Problem: No screen passes minScore, and no test exercises the new query. Every normal search leaves this added path unused.
+   - Fix: Remove the unused score option until a screen needs it, or add a focused API test before exposing it.
+   - If we skip it: An unused query path remains to maintain; existing search is unaffected.
+
+Verdict: Ship.
+Lean: -6 lines possible.
+
+Validation: 213 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production TypeScript/frontend build passed. Affected browser run: 79 passed, six failed. Failures target older settings headings/storage markup, removed No video source text, and the old list removal control; the settings and removal implementations are unchanged by this diff. All changed search/category, episode-range, cancellation, tab navigation and player checks passed. The working diff has one extra blank line at the end of sharedStorage.ts.
+
+Not checked: physical devices, live upstream providers or AniList writes, interactive installation and installed-client upgrades. Desktop packaging and updater verification are recorded below when complete.
+
 ## Version 0.1.18 audit
 
 What this change does: Recovers HLS playback from temporary failures and advances automatic playback through provider priority after fatal media errors. Preserves fullscreen across episodes, corrects AniList favourite state using paged membership, and fades navigation during page changes.

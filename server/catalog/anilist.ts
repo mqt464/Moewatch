@@ -18,7 +18,7 @@ async function query(document: string, variables: Record<string, unknown>, signa
   return media.map(normalizeAnime);
 }
 
-export type Catalog = { search(options: { search?: string; genre?: string }, signal: AbortSignal): Promise<Anime[]>; anime(id: number, signal: AbortSignal): Promise<Anime | null> };
+export type Catalog = { search(options: { search?: string; genre?: string; minScore?: number }, signal: AbortSignal): Promise<Anime[]>; anime(id: number, signal: AbortSignal): Promise<Anime | null> };
 
 export function createAniListCatalog(): Catalog {
   const cache = new TtlCache<Anime | Anime[]>(256, 5 * 60_000);
@@ -27,7 +27,7 @@ export function createAniListCatalog(): Catalog {
       const key = `search:${JSON.stringify(options)}`;
       const stored = cache.get(key);
       if (Array.isArray(stored)) return stored;
-      const result = await query(`query ($search: String, $genre: String) { Page(perPage: 24) { media(search: $search, genre: $genre, type: ANIME, isAdult: false, sort: [TRENDING_DESC]) { ${selection} } } }`, options, signal);
+      const result = await query(`query ($search: String, $genre: String, $minScore: Int) { Page(perPage: 24) { media(search: $search, genre: $genre, averageScore_greater: $minScore, type: ANIME, isAdult: false, sort: [TRENDING_DESC]) { ${selection} } } }`, { ...options, minScore: options.minScore ? options.minScore - 1 : undefined }, signal);
       cache.set(key, result);
       return result;
     },

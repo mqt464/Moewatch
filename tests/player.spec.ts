@@ -49,6 +49,22 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boole
  if (options.waitForMedia !== false) await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
 }
 
+test('fatal HLS errors unload media and a new server still plays', async ({ page }) => {
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto', providerFallback: false })));
+ await page.route('**/media/player-flower.m3u8', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: 'invalid playlist' }));
+ await fixture(page, { hls: true, waitForMedia: false });
+ await expect(page.getByRole('alert')).toHaveText('This stream cannot be played. Try another server.');
+ await expect(page.locator('video')).not.toHaveAttribute('src');
+ await expect(page.locator('video')).toHaveJSProperty('readyState', 0);
+ await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'backup', name: 'Backup' }, sources: [{ url: '/media/fixture.mp4', type: 'mp4' }], subtitles: [], attempts: [] } }));
+ await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
+ await page.getByRole('combobox', { name: 'Server', exact: true }).selectOption('backup');
+ await expect.poll(() => page.locator('video').evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
+ await page.locator('video').evaluate(video => { video.muted = true; return video.play(); });
+ await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
+ await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 test('HLS survives two temporary segment failures after playback starts', async ({ page }) => {
  let failures = 0;
  await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto', providerFallback: false })));
@@ -448,10 +464,11 @@ test('HLS uses MediaSource even when native playback reports maybe', async ({ pa
   const original = HTMLMediaElement.prototype.canPlayType;
   HTMLMediaElement.prototype.canPlayType = function(type) { return type === 'application/vnd.apple.mpegurl' ? 'maybe' : original.call(this, type); };
  });
- await fixture(page);
- await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'main', name: 'Main' }, sources: [{ url: '/media/test.m3u8', type: 'hls' }], subtitles: [], attempts: [] } }));
- await page.route('**/media/test.m3u8', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: '#EXTM3U\n' }));
- await page.reload();
+ await page.route('**/media/player-flower*', route => {
+  const name = new URL(route.request().url()).pathname.split('/').pop()!;
+  return route.fulfill({ body: readFileSync(`tests/fixtures/${name}`), contentType: name.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4' });
+ });
+ await fixture(page, { hls: true });
  await expect(page.locator('video')).toHaveAttribute('src', /^blob:/);
 });
 

@@ -136,6 +136,7 @@ export class DownloadService {
     await this.check();
     const audio = request.audio || 'sub';
     let job = this.jobs.find(job => job.anime.id === anime.id && job.audio === audio && job.quality === quality);
+    if (job && this.removing.has(job.id)) throw new ApiError('INVALID_REQUEST', 'Download is being removed. Try again when removal finishes.', 409);
     if (!job) {
       const id = randomUUID();
       job = { id, anime: structuredClone(anime), audio, quality, provider: request.provider || 'auto', fallback: request.fallback !== false, episodes: [], created: Date.now(), directory: join(this.location, `moewatch-${id}`), files: {} };
@@ -177,7 +178,7 @@ export class DownloadService {
   }
 
   private prepareNext(signal: AbortSignal) {
-    const job = this.jobs.find(job => job.episodes.some(episode => episode.status === 'queued'));
+    const job = this.jobs.find(job => !this.removing.has(job.id) && job.episodes.some(episode => episode.status === 'queued'));
     const episode = job?.episodes.find(episode => episode.status === 'queued');
     if (!job || !episode || this.prepared?.id === job.id && this.prepared.episode === episode.number) return;
     this.prepared?.controller.abort();

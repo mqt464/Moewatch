@@ -1,12 +1,12 @@
 import { createWriteStream } from 'node:fs';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { DownloadQuality } from '../shared/downloads';
 
-export type DownloadReader = (url: string, signal: AbortSignal) => Promise<{ body: AsyncIterable<Buffer>; type: string; length: number }>;
+export type DownloadReader = (url: string, signal: AbortSignal, offset?: number, validator?: string) => Promise<{ body: AsyncIterable<Buffer>; type: string; length: number; offset?: number; validator?: string }>;
 export type SavedFile = { name: string; type: string; bytes: number; category: 'video' | 'artwork' | 'subtitles' };
 
 export function selectVariant(text: string, quality: number): string {
@@ -135,12 +135,18 @@ export async function saveMedia(options: { url: string; directory: string; read:
   }
   async function transfer(asset: Asset) {
     const path = join(directory, asset.name);
+    let validator: string | undefined;
+    await rm(path, { force: true });
     await retry(async () => {
-      asset.bytes = 0;
-      await rm(path, { force: true });
-      const source = asset.opened || await read(asset.url, signal);
+      const source = asset.opened || await read(asset.url, signal, asset.bytes, validator);
       asset.opened = undefined;
-      asset.length = source.length || undefined;
+      validator = source.validator;
+      if (source.offset !== asset.bytes) {
+        if (source.offset) throw new Error('Invalid download resume offset');
+        asset.bytes = 0;
+      }
+      const offset = asset.bytes;
+      asset.length = source.length ? offset + source.length : undefined;
       const meter = new Transform({ transform(chunk: Buffer, _encoding, callback) {
         const firstChunk = asset.bytes === 0;
         asset.bytes += chunk.length; transferredBytes += chunk.length;
@@ -148,9 +154,9 @@ export async function saveMedia(options: { url: string; directory: string; read:
         report(false, firstChunk); callback(null, chunk);
       } });
       try {
-        await pipeline(Readable.from(source.body), meter, createWriteStream(path, { flags: 'wx' }), { signal });
-        if (source.length && asset.bytes !== source.length) throw Object.assign(new Error('Download was truncated'), { code: 'ERR_STREAM_PREMATURE_CLOSE' });
-      } catch (error) { asset.bytes = 0; await rm(path, { force: true }); report(); throw error; }
+        await pipeline(Readable.from(source.body), meter, createWriteStream(path, { flags: offset ? 'a' : 'w' }), { signal });
+        if (asset.length && asset.bytes !== asset.length) throw Object.assign(new Error('Download was truncated'), { code: 'ERR_STREAM_PREMATURE_CLOSE' });
+      } catch (error) { asset.bytes = (await stat(path).catch(() => undefined))?.size || 0; report(); throw error; }
       let type = source.type.split(';')[0].trim().toLowerCase();
       if (category === 'artwork' && !/^image\/(?:jpeg|png|webp|gif|avif)$/.test(type)) throw new Error('Unsupported artwork format');
       if (category === 'subtitles') type = 'text/plain; charset=utf-8';

@@ -408,7 +408,9 @@ export function createApiHandler(options: AppOptions = {}) {
       if (method === 'GET' && route === 'catalog') {
         const search = url.searchParams.get('search')?.trim().slice(0, 100) || undefined;
         const genre = url.searchParams.get('genre')?.trim().slice(0, 60) || undefined;
-        return send(response, 200, { anime: await withTimeout(child => catalog.search({ search, genre }, child), controller.signal, 12_000) });
+        const rawScore = url.searchParams.get('minScore');
+        const minScore = rawScore && ['70', '80', '90'].includes(rawScore) ? Number(rawScore) : undefined;
+        return send(response, 200, { anime: await withTimeout(child => catalog.search({ search, genre, minScore }, child), controller.signal, 12_000) });
       }
       if (method === 'POST' && route === 'playback') {
         const input = validatePlayback(await readJson(request));

@@ -56,6 +56,21 @@ export function Player({ source, videoRef, label, onSave, onReady, onBuffering, 
       });
     };
     video.addEventListener('loadeddata', loadedFrame, { once: true });
+    const dispose = () => {
+      if (disposed) return;
+      disposed = true;
+      if (frame !== undefined) video.cancelVideoFrameCallback(frame);
+      cancelAnimationFrame(paint);
+      cancelAnimationFrame(nextPaint);
+      video.removeEventListener('loadeddata', loadedFrame);
+      try {
+        callbacks.current.onSave(true, video);
+      } finally {
+        hls?.destroy();
+        video.removeAttribute('src');
+        video.load();
+      }
+    };
     async function attach(element: HTMLVideoElement) {
       if (source.type === 'hls') {
         const { default: Hls } = await import('hls.js');
@@ -66,26 +81,20 @@ export function Player({ source, videoRef, label, onSave, onReady, onBuffering, 
           else callbacks.current.onError('This browser does not support this stream.');
           return;
         }
-        hls = new Hls();
+        // Bound played media while keeping recent backward seeks buffered.
+        hls = new Hls({ backBufferLength: 30 });
         hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (data.fatal) callbacks.current.onError('This stream cannot be played. Try another server.');
+          if (data.fatal && !disposed) {
+            dispose();
+            callbacks.current.onError('This stream cannot be played. Try another server.');
+          }
         });
         hls.loadSource(source.url);
-        hls.attachMedia(element);
+        if (!disposed) hls.attachMedia(element);
       } else element.src = source.url;
     }
     void attach(video).catch(() => { if (!disposed) callbacks.current.onError('The player could not load. Reload the page.'); });
-    return () => {
-      disposed = true;
-      if (frame !== undefined) video.cancelVideoFrameCallback(frame);
-      cancelAnimationFrame(paint);
-      cancelAnimationFrame(nextPaint);
-      video.removeEventListener('loadeddata', loadedFrame);
-      callbacks.current.onSave(true, video);
-      hls?.destroy();
-      video.removeAttribute('src');
-      video.load();
-    };
+    return dispose;
   }, [source.url, source.type, videoRef]);
   return <video ref={videoRef} onClick={event => { if (!event.currentTarget.controls) onClick?.(); }} playsInline aria-label={label}
     onVolumeChange={event => {

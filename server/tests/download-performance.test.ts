@@ -13,6 +13,48 @@ import { createMediaAgents } from '../infrastructure/media';
 const playlist = (count: number) => '#EXTM3U\n#EXT-X-TARGETDURATION:6\n' + Array.from({ length: count }, (_, index) => `#EXT-X-KEY:METHOD=AES-128,URI="key"\n#EXTINF:6,\nsegment-${index}`).join('\n') + '\n#EXT-X-ENDLIST';
 const body = (text: string) => (async function* () { yield Buffer.from(text); })();
 
+test('an interrupted file retries at its saved byte offset', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'moewatch-resume-'));
+  const offsets: number[] = [];
+  const read: DownloadReader = async (_url, _signal, offset = 0, validator) => {
+    offsets.push(offset);
+    if (offset) assert.equal(validator, '"version-one"');
+    return { type: 'video/mp4', length: 10 - offset, offset, validator: '"version-one"', body: (async function* () {
+      if (offsets.length === 1) { yield Buffer.from('0123'); await delay(20); throw Object.assign(new Error('reset'), { code: 'ECONNRESET' }); }
+      yield Buffer.from('0123456789').subarray(offset);
+    })() };
+  };
+  try {
+    const saved = await saveMedia({ url: 'file', directory, read, quality: 720, signal: new AbortController().signal });
+    assert.deepEqual(offsets, [0, 4]);
+    assert.equal(await readFile(join(directory, saved.entry), 'utf8'), '0123456789');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('a server that ignores resume replaces the partial file without duplicating bytes', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'moewatch-resume-ignored-'));
+  let calls = 0;
+  const read: DownloadReader = async () => ({ type: 'video/mp4', length: 10, body: (async function* () {
+    if (++calls === 1) { yield Buffer.from('0123'); await delay(20); throw Object.assign(new Error('reset'), { code: 'ECONNRESET' }); }
+    yield Buffer.from('0123456789');
+  })() });
+  try {
+    const saved = await saveMedia({ url: 'file', directory, read, quality: 720, signal: new AbortController().signal });
+    assert.equal(calls, 2);
+    assert.equal(await readFile(join(directory, saved.entry), 'utf8'), '0123456789');
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
+test('progress errors stop the transfer without crashing the server', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'moewatch-progress-error-'));
+  try {
+    await assert.rejects(saveMedia({ url: 'file', directory, quality: 720, signal: new AbortController().signal,
+      read: async () => ({ type: 'video/mp4', length: 10, body: body('0123456789') }),
+      onProgress: (_progress, bytes) => { if (bytes > 0) throw new Error('Download storage limit reached'); },
+    }), /Download storage limit reached/);
+  } finally { await rm(directory, { recursive: true, force: true }); }
+});
+
 test('four concurrent segment transfers retry only the failed asset and save no partial or duplicate files', async () => {
   const directory = await mkdtemp(join(tmpdir(), 'moewatch-parallel-'));
   const calls = new Map<string, number>();

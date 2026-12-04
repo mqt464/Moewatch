@@ -74,10 +74,11 @@ export function normalizeAnime(media: Media): Anime {
   };
 }
 
-export async function fetchCatalog(options: { search?: string; genre?: string; signal?: AbortSignal } = {}): Promise<Anime[]> {
+export async function fetchCatalog(options: { search?: string; genre?: string; minScore?: number; signal?: AbortSignal } = {}): Promise<Anime[]> {
   const params = new URLSearchParams();
   if (options.search) params.set('search', options.search);
   if (options.genre) params.set('genre', options.genre);
+  if (options.minScore) params.set('minScore', String(options.minScore));
   const body = await apiRequest<{ anime: Anime[] }>(`/catalog?${params}`, { signal: options.signal });
   if (!Array.isArray(body.anime)) throw new Error('Moewatch returned invalid catalog data');
   if (!options.signal?.aborted) body.anime.forEach(anime => sessionCatalog.set(anime.id, anime));

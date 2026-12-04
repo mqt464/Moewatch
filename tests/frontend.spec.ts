@@ -50,7 +50,7 @@ test('search, genres, offline feedback and no-results recovery', async ({ page }
   await page.goto('/browse');
   await expect(page.getByText('AniList unavailable. Showing cached titles.')).toBeVisible();
   await page.getByRole('searchbox', { name: 'Search anime' }).fill('Cowboy');
-  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await page.getByRole('searchbox').press('Enter');
   await expect(page).toHaveURL(/search=Cowboy/);
   await expect(page.locator('.poster')).toHaveCount(1);
   await expect(page.locator('.poster h3')).toHaveText('Cowboy Bebop');
@@ -76,11 +76,13 @@ test('search has one focus indicator and keeps keyboard submission accessible', 
   await field.press('Enter');
   await expect(page).toHaveURL(/search=Cowboy/);
   await page.keyboard.press('Tab');
-  await expect(page.getByRole('button', { name: 'Clear search' })).toBeFocused();
-  await expect(page.getByRole('button', { name: 'Clear search' })).toHaveCSS('outline-style', 'solid');
+  await expect(page.getByRole('button', { name: 'All anime', exact: true })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'All anime', exact: true })).toHaveCSS('outline-style', 'solid');
   await expect(form).not.toHaveCSS('border-color', 'rgb(231, 160, 180)');
   await page.keyboard.press('Enter');
-  await expect(field).toHaveValue('');
+  await expect(page.getByRole('button', { name: 'All anime', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await field.fill('');
+  await field.press('Enter');
   await page.setViewportSize({ width: 375, height: 900 });
   await field.click();
   await expect(field).toHaveCSS('font-size', '16px');
@@ -120,7 +122,7 @@ test('Discover uses direct category rows and accessible carousel controls', asyn
   await expect(previous).toBeEnabled();
   await rail.locator('.poster-link').first().hover();
   await expect(rail.locator('.poster svg')).toHaveCount(0);
-  for (const [route, heading] of [['/browse', 'Search'], ['/list', 'My List']]) {
+  for (const [route, heading] of [['/browse', 'Browse anime'], ['/list', 'My List']]) {
     await page.goto(route);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
   }

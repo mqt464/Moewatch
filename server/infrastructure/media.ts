@@ -239,16 +239,23 @@ export function createMediaProxy() {
     response.writeHead(status);
     response.end(rewritten);
   }
-  async function read(path: string, signal: AbortSignal) {
+  async function read(path: string, signal: AbortSignal, offset = 0, validator?: string) {
     const item = tokens.get(path.replace(/^\/media\//, ''));
     if (!item || item.expires <= Date.now()) throw new ApiError('SOURCE_EXPIRED', 'Media token expired', 410);
-    const { response, url } = await upstream(new URL(item.url), { ...item.headers, 'Accept-Encoding': 'identity' }, 'GET', signal, agents);
-    if (response.statusCode !== 200) {
+    // Without a validator, restart rather than risk appending a changed file.
+    const resume = offset && validator;
+    const { response, url } = await upstream(new URL(item.url), { ...item.headers, 'Accept-Encoding': 'identity', ...(resume ? { Range: `bytes=${offset}-`, 'If-Range': validator } : {}) }, 'GET', signal, agents);
+    if (response.statusCode !== 200 && !(offset && response.statusCode === 206)) {
       response.destroy();
       throw Object.assign(new ApiError('UPSTREAM_ERROR', `Download source HTTP ${response.statusCode}`, 502), { retryable: [408, 429, 500, 502, 503, 504].includes(response.statusCode || 0) });
     }
     const type = String(response.headers['content-type'] || 'application/octet-stream');
     const kind = mediaAssetKind(url, type, item.playlist);
+    const range = String(response.headers['content-range'] || '').match(/^bytes (\d+)-(\d+)\/(\d+)$/);
+    const start = response.statusCode === 206 ? Number(range?.[1]) : 0;
+    if (response.statusCode === 206 && (!range || start !== offset || Number(range[2]) < start || Number(range[3]) <= Number(range[2]))) {
+      response.destroy(); throw new ApiError('UPSTREAM_ERROR', 'Invalid download byte range', 502);
+    }
     if (kind === 'playlist') {
       const chunks: Buffer[] = [];
       let size = 0;
@@ -261,7 +268,9 @@ export function createMediaProxy() {
       const playlist = await rewrite(text, url, item);
       return { body: (async function* () { yield Buffer.from(playlist); })(), type: 'application/vnd.apple.mpegurl', length: Buffer.byteLength(playlist) };
     }
-    return { body: kind === 'gotaku-segment' ? decodeMediaSegments(response, url, 0, item.playlist) : response as AsyncIterable<Buffer>, type: kind === 'gotaku-segment' ? 'video/mp2t' : type, length: Number(response.headers['content-length']) || 0 };
+    const etag = response.headers.etag;
+    const nextValidator = etag && !etag.startsWith('W/') ? etag : response.headers['last-modified'];
+    return { body: kind === 'gotaku-segment' ? decodeMediaSegments(response, url, start, item.playlist) : response as AsyncIterable<Buffer>, type: kind === 'gotaku-segment' ? 'video/mp2t' : type, length: Number(response.headers['content-length']) || 0, offset: start, validator: nextValidator };
   }
   return { issue, handle, read, close: () => { agents.http.destroy(); agents.https.destroy(); } };
 }
