@@ -12,6 +12,8 @@ Verdict: Ship.
 
 Not checked: installed-client upgrade, physical devices, live-provider playback and multi-day WebView2 memory growth. The user's installed application was not modified. Hosted updater signing and publication are verified separately below.
 
+Release verification: Windows executable and 67.93 MiB NSIS installer built successfully. Hosted prebuilt signing passed. The downloaded installer signature verifies against the updater public key used by installed clients, and the hosted manifest version, signatures, URLs and hotfix notes match local verification. The hosted installer matches the local build, SHA-256 `5c3ba4ce61588ea39e0a185ea8db1839ecaed4251db1682f6225c9675923bbad`. Published v0.1.21 as the latest desktop release. Cancelled the redundant tag-triggered source build in favour of signing the audited local installer.
+
 ## Version 0.1.20 audit
 
 What this change does: Makes mobile controls, long titles and asynchronous layouts more stable. Moves progress feedback to transform animations and keeps keyboard actions immediate. Removes all audit controls and fake catalog data from the application.
