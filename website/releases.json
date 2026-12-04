@@ -1,0 +1,527 @@
+[
+  {
+    "version": "v0.1.21",
+    "date": "2026-12-04T03:47:13Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.21",
+    "notes": "Hotfix for playback interruptions.\n\n- Fix shared settings updates repeatedly pausing playback and resetting its position.\n- Limit retained HLS back buffers to 30 seconds and release media after fatal stream errors.\n- Preserve normal pause/resume, seeking, source switching, and watchparty behavior.\n\nWindows x64 installer below. Existing installations can update through Settings > About. Installation requires an explicit click.\n\nThe reported multi-day WebView2 memory growth has not been reproduced; this release does not claim to resolve every cause of high memory use.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.21/latest.json",
+        "size": 1453
+      },
+      {
+        "name": "Moewatch_0.1.21_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.21/Moewatch_0.1.21_x64-setup.exe",
+        "size": 71232559
+      },
+      {
+        "name": "Moewatch_0.1.21_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.21/Moewatch_0.1.21_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.21",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.21"
+  },
+  {
+    "version": "v0.1.20",
+    "date": "2026-12-04T03:13:36Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.20",
+    "notes": "Improve mobile controls, long-title layouts, loading stability and animation performance.\n\n- Keep full anime titles accessible and allow download status text to fit.\n- Reserve carousel controls and continue-card title space; prevent offline notices from moving search results.\n- Improve touch input sizing, hover behavior, keyboard viewport handling and press feedback.\n- Render progress with transforms and keep keyboard feedback immediate.\n- Keep audit controls and fake data out of the application; retain browser regression fixtures.\n- Includes the streamlined player menus and playback-control polish already on main.\n\nWindows x64 installer below. Updates require an explicit install click in Settings.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.20/latest.json",
+        "size": 1436
+      },
+      {
+        "name": "Moewatch_0.1.20_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.20/Moewatch_0.1.20_x64-setup.exe",
+        "size": 71902009
+      },
+      {
+        "name": "Moewatch_0.1.20_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.20/Moewatch_0.1.20_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.20",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.20"
+  },
+  {
+    "version": "v0.1.19",
+    "date": "2026-12-04T00:32:27Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.19",
+    "notes": "Refresh search with category tabs, poster badges and remembered searches. Add episode range navigation and jumping, cancel active downloads, resume interrupted transfers, preserve device audio settings and improve HLS cleanup.\n\nWindows x64 installer below. Updates require an explicit install click in Settings.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.19/latest.json",
+        "size": 1451
+      },
+      {
+        "name": "Moewatch_0.1.19_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.19/Moewatch_0.1.19_x64-setup.exe",
+        "size": 72099858
+      },
+      {
+        "name": "Moewatch_0.1.19_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.19/Moewatch_0.1.19_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.19",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.19"
+  },
+  {
+    "version": "v0.1.18",
+    "date": "2026-11-30T02:01:35Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.18",
+    "notes": "Improves playback reliability and episode navigation.\n\n- Retry temporary HLS network failures with the standard recovery policy.\n- Try remaining providers in saved priority order after automatic playback fails.\n- Keep fullscreen active when moving to the next episode.\n- Correct AniList favourite state after saving and refreshing.\n- Fade navigation during page transitions.\n\nWindows x64 installer below. Updates require an explicit install click in Settings.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.18/latest.json",
+        "size": 1439
+      },
+      {
+        "name": "Moewatch_0.1.18_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.18/Moewatch_0.1.18_x64-setup.exe",
+        "size": 70785785
+      },
+      {
+        "name": "Moewatch_0.1.18_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.18/Moewatch_0.1.18_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.18",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.18"
+  },
+  {
+    "version": "v0.1.17",
+    "date": "2026-11-28T10:29:57Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.17",
+    "notes": "Hotfix for v0.1.16.\n\n- Restore native video picture-in-picture in the desktop WebView and supported browsers.\n- Fix interrupted volume dragging and lost focus in captions/settings panels by removing the custom PiP wrapper.\n- Keep player settings focused on Provider and Server; remove subtitle delay and redundant autoplay controls.\n- Preserve saved autoplay preferences when upgrading from v0.1.16.\n\nDownload the Windows x64 setup executable below. Existing installations can update through Settings > About; installation requires an explicit click.",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.17/latest.json",
+        "size": 1467
+      },
+      {
+        "name": "Moewatch_0.1.17_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.17/Moewatch_0.1.17_x64-setup.exe",
+        "size": 71587795
+      },
+      {
+        "name": "Moewatch_0.1.17_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.17/Moewatch_0.1.17_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.17",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.17"
+  },
+  {
+    "version": "v0.1.16",
+    "date": "2026-11-28T07:20:26Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.16",
+    "notes": "Adds playback, subtitle, appearance and accessibility settings, library/settings backup and restore, concurrent downloads with storage limits, revocable LAN devices and installed LAN launch links. Picture-in-picture retains player controls where supported. AniList favourites update immediately and roll back when saving fails.\n\nValidation: 209 app/API tests and seven relay tests passed; two opt-in tests skipped. Production build and unused-code checks passed. 69 of 70 affected browser tests passed on the first run; the volume-tooltip test passed on rerun.\n\nWindows x64 desktop client. Download the setup executable below. Updates require an explicit install click. Physical devices, live account/provider actions, interactive installation and installed-client upgrade were not manually tested.",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.16/latest.json",
+        "size": 1496
+      },
+      {
+        "name": "Moewatch_0.1.16_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.16/Moewatch_0.1.16_x64-setup.exe",
+        "size": 71256365
+      },
+      {
+        "name": "Moewatch_0.1.16_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.16/Moewatch_0.1.16_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.16",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.16"
+  },
+  {
+    "version": "v0.1.15",
+    "date": "2026-11-26T11:36:39Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.15",
+    "notes": "## Changes\n- Keep Moewatch's custom player controls in fullscreen on supported desktop and mobile browsers.\n- Use native video fullscreen when element fullscreen is unavailable, including unsupported iPhone web/PWA environments.\n- Keep fullscreen button state, native controls and subtitle tracks synchronized on entry and exit.\n- Fill the display without the inline player's portrait rotation.\n- Fix portrait touch scrub previews in fullscreen.\n- Preserve native controls if a fullscreen exit fails.\n- Merge overlapping fullscreen state and remove redundant cleanup work.\n- Add browser coverage for custom fullscreen, native fallback, touch scrubbing and exit failures.\n- Update updater notes and bump npm, Tauri and Rust versions to 0.1.15.\n\n## Validation\n50 player browser tests, 206 app/API tests and seven relay tests passed. Two opt-in tests were skipped. TypeScript and unused-code checks passed.\n\nWindows x64 desktop client. Download the setup executable below. Updates require an explicit install click in Settings.\n\nPhysical iOS/Android devices, interactive desktop fullscreen, installation and installed-client upgrade were not manually tested.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.15/latest.json",
+        "size": 1529
+      },
+      {
+        "name": "Moewatch_0.1.15_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.15/Moewatch_0.1.15_x64-setup.exe",
+        "size": 71755192
+      },
+      {
+        "name": "Moewatch_0.1.15_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.15/Moewatch_0.1.15_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.15",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.15"
+  },
+  {
+    "version": "v0.1.14",
+    "date": "2026-11-26T06:16:29Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.14",
+    "notes": "## Version 0.1.14 audit\n\nWhat this change does: Enables direct mKissa MP4 playback and downloads for sub and dub. Adds saved provider priority, a downloaded-title Library, a sleep timer and confirmation before unattended autoplay continues.\n\nChanges included:\n- Enable build-193 mKissa bootstrap, signed encrypted episode requests, identity checks and fresh direct URL resolution.\n- Support Yt-mp4 and Mp4Upload sources, prioritize Yt-mp4 and restrict upstream media URLs.\n- Replace the old diagnostic with a bounded TypeScript direct-resolution probe; update provider documentation.\n- Add drag and keyboard provider reordering, persist repaired priorities and validate priority requests on the API.\n- Apply priority to automatic playback and fallback selection.\n- Add Library navigation and deduplicated title cards for completed downloads.\n- Add sleep timer, remaining time, unattended autoplay checks and explicit resume/stop dialogs.\n- Add provider crypto, URL safety, ordering, Library and watch-session tests and browser coverage.\n- Remove the redundant Gotaku settings note; retain its limitation in server documentation.\n- Remove unused iframe research code and duplicate status/preference work.\n- Bump npm, Tauri and Rust versions to 0.1.14.\n\nValidation: 206 app/API tests passed; two opt-in tests skipped. Seven relay tests passed. Production frontend, TypeScript unused-code checks, compiled Bun sidecar and isolated sidecar smoke test passed. All 68 affected browser tests passed.\n\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.14/latest.json",
+        "size": 2822
+      },
+      {
+        "name": "Moewatch_0.1.14_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.14/Moewatch_0.1.14_x64-setup.exe",
+        "size": 71610858
+      },
+      {
+        "name": "Moewatch_0.1.14_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.14/Moewatch_0.1.14_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.14",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.14"
+  },
+  {
+    "version": "v0.1.13",
+    "date": "2026-11-25T15:07:52Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.13",
+    "notes": "## Changes\n- Add AniList discussion threads, paged replies, likes, Markdown, images and spoiler disclosures.\n- Add AniList favourites and recommendations based on favourites and watched titles.\n- Share account-isolated AniList request caching, concurrent reads, rate-limit cooldown and stale read fallback; invalidate reads after writes.\n- Throttle automatic account sync while keeping manual refresh fresh and queued edits durable.\n- Add homepage customization: row order, visibility, hero visibility, reset, and portrait or landscape watching cards.\n- Add episode artwork, progress and remaining time to landscape watching cards.\n- Refresh series layout, metadata, genre links, episode ranges, synopsis and responsive styling.\n- Add page titles that follow navigation, episodes and browser history.\n- Add picture-in-picture controls and separate Discord activity/watchparty preferences.\n- Wait for watchparty members to load the next episode before resuming together; show readiness avatars.\n- Keep keyboard navigation instant and respect reduced-motion settings.\n- Retry timed-out media downloads.\n- Remove unused discussion thread payload and view counts; reset discussion pagination when changing anime.\n- Update settings documentation and bump npm, Tauri and Rust versions to 0.1.13.\n\n## Validation\n184 app/API tests passed, two opt-in tests skipped; seven relay tests passed. All 87 browser tests covering changed areas passed, followed by seven affected tests after cleanup. Production build and TypeScript unused-code checks passed.\n\nInteractive installation, real-account AniList actions, multi-client Discord playback and an installed-client upgrade were not manually tested.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.13/latest.json",
+        "size": 3016
+      },
+      {
+        "name": "Moewatch_0.1.13_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.13/Moewatch_0.1.13_x64-setup.exe",
+        "size": 71602933
+      },
+      {
+        "name": "Moewatch_0.1.13_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.13/Moewatch_0.1.13_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.13",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.13"
+  },
+  {
+    "version": "v0.1.11",
+    "date": "2026-11-21T09:57:57Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.11",
+    "notes": "Mobile PWA and watchparty fixes.\n\n- Extend PWA artwork behind the status bar and respect safe areas.\n- Prevent loading placeholders from widening the mobile viewport.\n- Keep header navigation responsive to single taps.\n- Hide the mobile fullscreen button and request native fullscreen during player interaction where supported.\n- Let current watchparty participants invite the original inviter back.\n- Enforce a ten-person party limit, preserve the current party after a rejected join, and prevent repeated join attempts.\n\nWindows x64 installer and signed updater assets are included. iOS may retain status icons due to WebKit limitations. Watchparty connectivity still needs real-user verification.\n\nValidation: 165 unit tests passed, two skipped; seven relay tests passed; 43 Chromium browser tests and four WebKit mobile tests passed. Native Discord SDK load and credential self-test passed.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.11/latest.json",
+        "size": 1501
+      },
+      {
+        "name": "Moewatch_0.1.11_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.11/Moewatch_0.1.11_x64-setup.exe",
+        "size": 70813016
+      },
+      {
+        "name": "Moewatch_0.1.11_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.11/Moewatch_0.1.11_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.11",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.11"
+  },
+  {
+    "version": "v0.1.10",
+    "date": "2026-11-21T06:34:03Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.10",
+    "notes": "﻿Fixes a missing desktop-platform declaration in watchparty Rich Presence. Discord requires the party, join secret and supported-platform fields for invite eligibility.\n\nWhile an episode is playing, open Discord desktop, open your friend's DM, and check the + menu beside the message field for the Moewatch game invite.\n\nAdds loopback-only connection diagnostics with fixed operation names and numeric error codes. No tokens, lobby secrets or raw SDK logs are exposed. This helps distinguish authorization, lobby creation and presence failures if the invite still does not appear.\n\nValidation: the native activity self-test failed before the platform fix and passed afterward. All 163 unit tests passed, with 2 live-provider tests skipped. API/transport regression checks, the production build and desktop sidecar smoke check passed. The updater signature is verified with the existing public key.\n\nLive invitation delivery and two-account playback remain under testing. Both participants should update to this build. Download the Windows x64 setup executable below or use Settings > About to check for updates.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.10/latest.json",
+        "size": 1428
+      },
+      {
+        "name": "Moewatch_0.1.10_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.10/Moewatch_0.1.10_x64-setup.exe",
+        "size": 71959009
+      },
+      {
+        "name": "Moewatch_0.1.10_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.10/Moewatch_0.1.10_x64-setup.exe.sig",
+        "size": 440
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.10",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.10"
+  },
+  {
+    "version": "v0.1.9",
+    "date": "2026-11-21T06:21:55Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.9",
+    "notes": "﻿Discord watchparties are available in the Windows desktop player. Send an invitation from Discord's chat + menu. Accepting it opens the episode in Moewatch.\n\n- Play, pause, seek and episode changes sync across participants. Audio, subtitles, quality and volume remain personal preferences.\n- The player shows Discord participant avatars and a compact leave button beside Next.\n- Mobile player controls use a landscape layout. Skip buttons sit beside the timestamp.\n- Fixed playback recovery after a local connection interruption and cleared stale playback state after leaving a party.\n- Includes the Discord SDK runtime and Windows-encrypted Discord credentials.\n\nWatchparties are experimental pending a live two-account test. First use requires Discord authorization. The Moewatch Discord application must have Social SDK and Public Client enabled, with http://127.0.0.1/callback registered as its redirect.\n\nValidation: 162 unit tests, 7 relay tests and 38 browser tests passed. Two live-provider tests were skipped. Production dependency audit found no known vulnerabilities. The desktop sidecar and bundled native SDK passed smoke checks. Updater assets use the existing signing key.\n\nDownload the Windows x64 setup executable below, or check for updates in Settings > About. Updates require an explicit install click.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.9/latest.json",
+        "size": 1415
+      },
+      {
+        "name": "Moewatch_0.1.9_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.9/Moewatch_0.1.9_x64-setup.exe",
+        "size": 71803158
+      },
+      {
+        "name": "Moewatch_0.1.9_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.9/Moewatch_0.1.9_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.9",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.9"
+  },
+  {
+    "version": "v0.1.8",
+    "date": "2026-11-21T04:19:28Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.8",
+    "notes": "Windows x64 desktop hotfix.\n\n- Fix single-tap poster navigation on touch devices and scrollbar compatibility.\n- Allow home-screen installers to fetch public icons and the manifest through Shared Access.\n- Show the signed-in AniList avatar and playback progress in Discord presence.\n- Merge duplicate hover styles.\n\nDownload Moewatch_0.1.8_x64-setup.exe below. Existing clients can check for updates in Settings and click to install.\n\nValidation: 145 app/API tests, seven relay tests, Chromium and WebKit touch tests, PWA offline test, TypeScript checks, production build, desktop sidecar smoke test, and Windows release workflow passed. Interactive installation and installed-client upgrades were not tested. Mkissa code excluded from this audit.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.8/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.8_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.8/Moewatch_0.1.8_x64-setup.exe",
+        "size": 67129106
+      },
+      {
+        "name": "Moewatch_0.1.8_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.8/Moewatch_0.1.8_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.8",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.8"
+  },
+  {
+    "version": "v0.1.7",
+    "date": "2026-11-20T20:09:10Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.7",
+    "notes": "Windows x64 hotfix.\n\n- Miruro and ani.pm now use direct HTTP for protected API and media requests.\n- Remove the bundled provider Chromium browser and its runtime processes.\n- Keep sub/dub selection, protected subtitles, playback and downloads on the shared media proxy.\n- mKissa remains disabled while direct API research continues.\n\nValidation: 144 app/API tests and seven relay tests passed; two opt-in browser tests were skipped. Production build, TypeScript unused-code checks and compiled sidecar smoke test passed. Live sub/dub API resolution, playlists, segment ranges and four full downloads passed. An isolated Windows sidecar served both providers without the workspace or Chromium.\n\nDecoded video playback, interactive installation and an installed-client upgrade were not repeated locally.\n\nDownload the Windows x64 setup executable below. Existing desktop users can check Settings > About and choose Install update.\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.7/latest.json",
+        "size": 2235
+      },
+      {
+        "name": "Moewatch_0.1.7_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.7/Moewatch_0.1.7_x64-setup.exe",
+        "size": 67380249
+      },
+      {
+        "name": "Moewatch_0.1.7_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.7/Moewatch_0.1.7_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.7",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.7"
+  },
+  {
+    "version": "v0.1.6",
+    "date": "2026-11-20T18:47:18Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.6",
+    "notes": "Windows x64 desktop release.\n\n- Add rotating featured anime with trending banners.\n- Add offline PWA support and install icons for browser clients.\n- Show provider opening and ending markers with AniSkip fallback.\n- Improve touch seeking, playback transitions, and storage usage display.\n- Remove duplicate CSS and fix Vite watcher failures during desktop builds.\n\nValidation: 139 app/API tests, seven relay tests, 42 focused browser checks, production build, sidecar smoke test, and Windows release workflow passed. Two opt-in tests were skipped. The full browser suite has unresolved legacy failures. Interactive installation and installed-client upgrades were not tested.\n\nDownload the setup executable below. Updates require an explicit install click in Settings.",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.6/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.6_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.6/Moewatch_0.1.6_x64-setup.exe",
+        "size": 222449850
+      },
+      {
+        "name": "Moewatch_0.1.6_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.6/Moewatch_0.1.6_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.6",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.6"
+  },
+  {
+    "version": "v0.1.5",
+    "date": "2026-11-19T12:25:57Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.5",
+    "notes": "Windows x64 desktop release.\n\n- Added Gotaku playback and downloads.\n- Updated Miruro and Ani.pm support with a bundled Chromium transport.\n- Preserved unknown episode audio until server selection confirms availability.\n- Shared playlist rewriting between playback and downloads.\n- Kept MKissa unavailable while its integration remains unfinished.\n\nValidation: 133 app/API tests, seven relay tests, 21 affected browser tests, TypeScript unused-code checks, production build, compiled sidecar smoke test, and Windows release build passed. Two opt-in live tests were skipped. Interactive installation and installed-client updates were not repeated.\n\nDownload Moewatch_0.1.5_x64-setup.exe. Updates require an explicit install click in Settings.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.5/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.5_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.5/Moewatch_0.1.5_x64-setup.exe",
+        "size": 221518294
+      },
+      {
+        "name": "Moewatch_0.1.5_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.5/Moewatch_0.1.5_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.5",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.5"
+  },
+  {
+    "version": "v0.1.4",
+    "date": "2026-11-18T10:52:15Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.4",
+    "notes": "Hotfix release for HLS playback and player errors.\n\n- Prefer MediaSource for HLS playback and scrub previews when available, even when the browser reports native HLS support.\n- Show fatal playback errors in one mascot overlay and clear them when switching servers.\n- Keep subtitle and fullscreen failures nonfatal so video remains usable.\n- Restore retry after failed source availability checks.\n- Consolidate play/pause handling and remove unused player references and CSS.\n- Remove the border around the profile update dot.\n\nWindows x64 desktop client. Download the setup executable below. Updates require an explicit install click in Settings.\n\nValidation: 102 app/API tests, 7 relay tests, 32 focused browser tests, TypeScript unused-code checks, production build and compiled-sidecar smoke test passed. Interactive installation and upgrade were not tested locally.",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.4/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.4_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.4/Moewatch_0.1.4_x64-setup.exe",
+        "size": 62326694
+      },
+      {
+        "name": "Moewatch_0.1.4_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.4/Moewatch_0.1.4_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.4",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.4"
+  },
+  {
+    "version": "v0.1.3",
+    "date": "2026-11-18T05:28:21Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.3",
+    "notes": "Hotfix release for downloads and shared access.\n\n- Download up to four media assets concurrently, reuse pinned connections, and retry temporary failures without restarting completed segments.\n- Prefetch the next episode and improve download speed and remaining-time estimates.\n- Fix LAN links opened from other sites and add Copy link in Shared Access settings.\n- Fix stale prefetch reuse and stalled speed reporting found during the audit.\n\nWindows x64 desktop client. Download the setup executable below. Updates require an explicit install click in Settings.\n\nValidation: 102 app/API tests, 7 relay tests, 10 focused browser tests, TypeScript unused-code checks, production build, and compiled-sidecar smoke test passed. Interactive installation and upgrade were not tested locally.",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.3/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.3_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.3/Moewatch_0.1.3_x64-setup.exe",
+        "size": 63071568
+      },
+      {
+        "name": "Moewatch_0.1.3_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.3/Moewatch_0.1.3_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.3",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.3"
+  },
+  {
+    "version": "v0.1.2",
+    "date": "2026-11-18T04:51:28Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.2",
+    "notes": "﻿Windows x64 desktop release.\n\n- Download series for offline playback, with saved subtitles and artwork, queue progress, quality selection, and storage settings.\n- Share the desktop host with trusted LAN devices and keep it running in the system tray.\n- Preview frames while scrubbing and install detected updates from the profile menu.\n- Remove duplicate rules and dead code; fix startup blocking, download-index validation, shared-storage persistence, HLS selection, and byte-range handling.\n\nDownload Moewatch_0.1.2_x64-setup.exe. Existing clients can install this release through the app updater.\n\nValidation: Windows release build, 92 app/API tests, 7 relay tests, production build, unused-code checks, and sidecar smoke test passed. Browser coverage has 82 passes and 11 existing failures documented in AUDIT.md. Interactive installer and upgrade checks remain manual.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.2/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.2_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.2/Moewatch_0.1.2_x64-setup.exe",
+        "size": 63140794
+      },
+      {
+        "name": "Moewatch_0.1.2_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.2/Moewatch_0.1.2_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.2",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.2"
+  },
+  {
+    "version": "v0.1.1",
+    "date": "2026-11-18T01:32:58Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.1",
+    "notes": "- Removed the AniList metadata footer.\n- Missing anime artwork now shows a blank grey placeholder instead of an icon.\n\nDownload the Windows x64 setup below, or install this update from Settings > About in the desktop app.\n\nProduction build, 82 app/API tests and the focused artwork/footer browser test passed. The release workflow also passed the relay tests and built the signed Windows installer. Installation has not been manually tested.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.1/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.1_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.1/Moewatch_0.1.1_x64-setup.exe",
+        "size": 63576250
+      },
+      {
+        "name": "Moewatch_0.1.1_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.1/Moewatch_0.1.1_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.1",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.1"
+  },
+  {
+    "version": "v0.1.0",
+    "date": "2026-11-18T00:57:28Z",
+    "url": "https://github.com/mqt464/Moewatch/releases/tag/v0.1.0",
+    "notes": "Moewatch's first Windows x64 desktop release, built with Tauri 2. The browser/server version remains available.\n\nDownload Moewatch_0.1.0_x64-setup.exe to install. Node.js and configuration files are not required.\n\n- Window and installer icons use the Moewatch favicon.\n- AniList sign-in uses the shared application and opens in your browser.\n- Updates check automatically at startup or manually in Settings > About.\n- Install update downloads, verifies, installs and restarts the app after you click it.\n\nThe installer has updater signatures but no Windows Authenticode certificate. Windows may show a reputation prompt.\n\nValidation: Windows native build, 89 app/API/relay tests, sidecar smoke test and 12 focused Settings/updater browser tests passed. The full browser suite has 74 passes and 11 failures requiring triage. Four dependency advisories remain. See AUDIT.md in the repository for findings. Interactive installation, real-account sign-in and an upgrade from an older desktop release have not been manually verified.\r\n",
+    "assets": [
+      {
+        "name": "latest.json",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.0/latest.json",
+        "size": 1414
+      },
+      {
+        "name": "Moewatch_0.1.0_x64-setup.exe",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.0/Moewatch_0.1.0_x64-setup.exe",
+        "size": 62549499
+      },
+      {
+        "name": "Moewatch_0.1.0_x64-setup.exe.sig",
+        "url": "https://github.com/mqt464/Moewatch/releases/download/v0.1.0/Moewatch_0.1.0_x64-setup.exe.sig",
+        "size": 436
+      }
+    ],
+    "zip": "https://api.github.com/repos/mqt464/Moewatch/zipball/v0.1.0",
+    "tar": "https://api.github.com/repos/mqt464/Moewatch/tarball/v0.1.0"
+  }
+]

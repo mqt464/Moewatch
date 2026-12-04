@@ -1,5 +1,7 @@
 # Moewatch
 
+[Website and downloads](https://mqt464.github.io/Moewatch/)
+
 An anime catalog and player for Windows and the browser, with AniList sync.
 
 ## Desktop
