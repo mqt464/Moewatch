@@ -17,7 +17,7 @@ Lean: -6 lines possible.
 
 Validation: 213 app/API tests passed, two opt-in tests skipped; seven relay tests passed. Production TypeScript/frontend build passed. Affected browser run: 87 passed, six failed. Failures target older settings headings/storage markup, removed No video source text, and the old list removal control; the settings and removal implementations are unchanged by this diff. All changed search/category, episode-range, cancellation, tab navigation and player checks passed. The working diff has one extra blank line at the end of sharedStorage.ts.
 
-Not checked: physical devices, live upstream providers or AniList writes, interactive installation and installed-client upgrades. Local Windows executable and NSIS packaging completed. Discord SDK self-test, compiled sidecar smoke test and TypeScript unused-code checks passed. Hosted signing and updater verification are pending.
+Not checked: physical devices, live upstream providers or AniList writes, interactive installation and installed-client upgrades. Local Windows executable and NSIS packaging completed. Discord SDK self-test, compiled sidecar smoke test and TypeScript unused-code checks passed. Hosted signing succeeded. Downloaded installer signature verified against the installed-client public key; remote manifest version, notes, signatures and URLs matched. Uploaded installer matches the local build. Published v0.1.19 as latest. Installer SHA-256: 6d8be49c02b088fb33a5f14e96fbd3844f96abfe4abc4de56b88496dd604d00f.
 
 ## Version 0.1.18 audit
 
