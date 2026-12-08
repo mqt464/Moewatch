@@ -14,7 +14,7 @@ test('missing, malformed and invalid preferences recover to defaults', () => {
 });
 
 test('supported preferences survive serialization without extra properties', () => {
-  const preferences = { ...defaultPreferences, showYears: true, reduceMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true };
+  const preferences = { ...defaultPreferences, showYears: false, reduceMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true };
   assert.deepEqual(readPreferences(JSON.stringify({ ...preferences, unknown: 'ignored' })), preferences);
 });
 
@@ -30,6 +30,9 @@ test('subtitle preferences migrate and reject invalid values', () => {
   assert.equal(readPreferences('{"subtitles":true}').subtitles, true);
   assert.equal(readPreferences('{"subtitles":false}').subtitles, false);
   assert.equal(readPreferences('{"subtitles":"true"}').subtitles, false);
+  const appearance = { ...defaultPreferences, subtitleFont: 'serif', subtitleWeight: 700, subtitleOutline: 'strong', subtitleBackground: 25 };
+  assert.deepEqual(readPreferences(JSON.stringify(appearance)), appearance);
+  assert.deepEqual(readPreferences('{"subtitleFont":"url(evil)","subtitleColor":"red","subtitleWeight":999,"subtitleOutline":"nope","subtitlePosition":"middle"}'), defaultPreferences);
 });
 
 test('Discord preferences preserve independent toggles and reject invalid values', () => {
@@ -64,4 +67,26 @@ test('playback and accessibility preferences reject invalid values and preserve 
   const supported = { ...defaultPreferences, autoNext: false, resumePlayback: false, skipOpening: true, skipEnding: true, subtitleLanguage: 'fr', subtitleSize: 150, subtitleBackground: 75, textSize: 125, titleLanguage: 'romaji' };
   assert.deepEqual(readPreferences(JSON.stringify(supported)), supported);
   assert.deepEqual(readPreferences(JSON.stringify({ autoNext: 'no', resumePlayback: 0, skipOpening: 'yes', skipEnding: 1, subtitleLanguage: 'unknown', subtitleSize: 999, subtitleBackground: -1, textSize: 900 })), defaultPreferences);
+});
+
+test('appearance options round trip and malformed values recover safely', () => {
+  const appearance = { ...defaultPreferences, cardSize: 'large', cardDetails: ['format', 'year'], titleDisplay: 'always', backgroundArtwork: 'dimmed', accentColor: 'pink', theme: 'dark' };
+  assert.deepEqual(readPreferences(JSON.stringify(appearance)), appearance);
+  assert.deepEqual(readPreferences(JSON.stringify({ cardSize: 'huge', cardDetails: null, titleDisplay: false, backgroundArtwork: 'invalid', accentColor: 'red', theme: 'invalid' })), defaultPreferences);
+  assert.deepEqual(readPreferences('{"cardDetails":["year","year",1,"unknown","rating"]}').cardDetails, ['year', 'rating']);
+  assert.deepEqual(readPreferences('{"cardDetails":[]}').cardDetails, []);
+});
+
+test('removed appearance choices cannot restore hidden titles or years below cards', () => {
+  const preferences = readPreferences('{"titleDisplay":"hover","showYears":true}');
+  assert.equal(preferences.titleDisplay, 'always');
+  assert.equal(preferences.showYears, false);
+});
+
+test('removed theme and accent choices restore dark and pink for saved preferences', () => {
+  for (const theme of ['light', 'system']) {
+    const preferences = readPreferences(JSON.stringify({ theme, accentColor: 'blue' }));
+    assert.equal(preferences.theme, 'dark');
+    assert.equal(preferences.accentColor, 'pink');
+  }
 });

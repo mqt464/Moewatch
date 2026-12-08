@@ -58,7 +58,7 @@ export function parseReanimeServers(data: unknown): ProviderServer[] {
 }
 
 export const reanime: AnimeProvider = {
-  id: 'reanime', name: 'Re:Anime', configured: true,
+  id: 'reanime', name: 'Re:Anime', configured: true, website: base,
   async search(query, signal): Promise<ProviderTitle[]> {
     if (!query.trim() || query.length > 200) throw new ApiError('INVALID_REQUEST', 'Invalid search query', 400, 'reanime');
     const data = await json(`${base}/api/v1/search?q=${encodeURIComponent(query.trim())}&limit=30&offset=0`, 'reanime', signal, `${base}/`);

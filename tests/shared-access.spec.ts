@@ -3,8 +3,10 @@ import { test, expect } from '@playwright/test';
 test('desktop shared access shows a primary address beside its label and saves background mode', async ({ page }) => {
  await page.addInitScript(() => Object.assign(window, { isTauri: true, __TAURI_INTERNALS__: { invoke: async () => null, transformCallback: () => 1, unregisterCallback: () => {} } }));
  let state = { enabled: true, keepRunning: false, urls: ['http://192.168.1.8:17847/?access=test'] };
+ let resets = 0;
  await page.route('**/api/v1/**', async route => {
   const path = new URL(route.request().url()).pathname;
+  if (path === '/api/v1/shared-access/reset') { resets++; return route.fulfill({ json: state }); }
   if (path === '/api/v1/shared-access') {
    if (route.request().method() === 'PUT') state = { ...state, ...route.request().postDataJSON() };
    return route.fulfill({ json: state });
@@ -16,13 +18,13 @@ test('desktop shared access shows a primary address beside its label and saves b
  });
  await page.addInitScript(() => { Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { (window as unknown as { copiedLink: string }).copiedLink = text; } } }); });
  await page.goto('/settings/shared-access');
- await expect(page.getByText('Use moewatch on other devices', { exact: true })).toBeVisible();
- const link = page.getByRole('link', { name: 'http://192.168.1.8:17847', exact: true });
+ await expect(page.getByText('Share on local network', { exact: true })).toBeVisible();
+ const link = page.getByRole('link', { name: '192.168.1.8:17847', exact: true });
  await expect(link).toBeVisible();
  await page.getByRole('button', { name: 'Copy link', exact: true }).click();
  expect(await page.evaluate(() => (window as unknown as { copiedLink: string }).copiedLink)).toBe(state.urls[0]);
  await expect(page.getByRole('button', { name: 'Copied', exact: true })).toBeVisible();
- await expect(page.locator('.settings-card .setting-title')).toHaveText(['LAN server', 'Keep running while closed', 'LAN address']);
+ await expect(page.locator('.settings-card .setting-title')).toHaveText(['Share on local network', 'Keep sharing when closed', 'Connect a device', 'Reset sharing link']);
  // Keyboard navigation makes the route's programmatic focus eligible for focus-visible.
  await page.keyboard.press('Tab');
  await page.locator('main').focus();
@@ -32,16 +34,25 @@ test('desktop shared access shows a primary address beside its label and saves b
  await expect(link).toHaveCSS('outline-style', 'solid');
  const row = link.locator('..').locator('..');
  expect(await row.getAttribute('class')).not.toContain('stacked');
- const labelBox = (await page.getByText('LAN address', { exact: true }).boundingBox())!;
+ const labelBox = (await page.getByText('Connect a device', { exact: true }).boundingBox())!;
  const linkBox = (await link.boundingBox())!;
  expect(linkBox.x).toBeGreaterThan(labelBox.x + labelBox.width);
- expect(Math.abs((linkBox.y + linkBox.height / 2) - (labelBox.y + labelBox.height / 2))).toBeLessThan(5);
+ const addressRow = (await page.locator('.setting-row').filter({ has: link }).boundingBox())!;
+ expect(Math.abs((linkBox.y + linkBox.height / 2) - (addressRow.y + addressRow.height / 2))).toBeLessThan(5);
+ await page.getByRole('button', { name: 'Reset', exact: true }).click();
+ const confirmation = page.getByRole('dialog', { name: 'Reset sharing link?' });
+ await confirmation.getByRole('button', { name: 'Cancel' }).click();
+ expect(resets).toBe(0);
+ await page.getByRole('button', { name: 'Reset', exact: true }).click();
+ await confirmation.getByRole('button', { name: 'Reset link' }).click();
+ await expect(confirmation).toHaveCount(0);
+ expect(resets).toBe(1);
  await expect(page.getByText(/Keep Moewatch open/)).toHaveCount(0);
- const background = page.getByRole('switch', { name: 'Keep running while closed' });
+ const background = page.getByRole('switch', { name: 'Keep sharing when closed' });
  await background.click();
  await expect(background).toBeChecked();
  expect(state.keepRunning).toBe(true);
- await page.getByRole('switch', { name: 'LAN server' }).click();
+ await page.getByRole('switch', { name: 'Share on local network' }).click();
  await expect(link).toHaveCount(0);
  await expect(background).toBeChecked();
  await page.reload();

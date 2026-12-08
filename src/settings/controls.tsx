@@ -1,5 +1,6 @@
-import { useId, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { Children, isValidElement, useEffect, useId, useState, type ButtonHTMLAttributes, type ComponentProps, type CSSProperties, type InputHTMLAttributes, type ReactNode } from 'react';
+import { Check, Copy } from 'lucide-react';
+import { ChoiceSelect } from '../ChoiceSelect';
 import './settings.css';
 
 export function SettingsSection({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
@@ -12,12 +13,14 @@ export function SettingsCard({ children }: { children: ReactNode }) {
 }
 
 type FieldBinding = { id: string; 'aria-describedby'?: string };
+export type SettingsFeedback = { kind: 'pending' | 'success' | 'error'; message: string };
 
-export function SettingRow({ title, description, stacked = false, disabled = false, children }: { title: ReactNode; description?: string; stacked?: boolean; disabled?: boolean; children: ReactNode | ((binding: FieldBinding) => ReactNode) }) {
+export function SettingRow({ title, description, feedback, stacked = false, disabled = false, children }: { title: ReactNode; description?: string; feedback?: SettingsFeedback; stacked?: boolean; disabled?: boolean; children: ReactNode | ((binding: FieldBinding) => ReactNode) }) {
   const id = useId();
   const isField = typeof children === 'function';
   const descriptionId = description ? `${id}-description` : undefined;
-  return <div aria-disabled={disabled || undefined} className={`setting-row${stacked ? ' setting-row-stacked' : ''}`}><div className="setting-copy">{isField ? <label className="setting-title" htmlFor={id}>{title}</label> : <span className="setting-title">{title}</span>}{description && <p id={descriptionId}>{description}</p>}</div><div className="setting-control">{isField ? children({ id, 'aria-describedby': descriptionId }) : children}</div></div>;
+  const feedbackId = feedback ? `${id}-feedback` : undefined;
+  return <div aria-disabled={disabled || undefined} className={`setting-row${stacked ? ' setting-row-stacked' : ''}`}><div className="setting-copy">{isField ? <label className="setting-title" htmlFor={id}>{title}</label> : <span className="setting-title">{title}</span>}{description && <p id={descriptionId}>{description}</p>}{feedback && <p id={feedbackId} className={`settings-row-feedback settings-row-feedback-${feedback.kind}`} role={feedback.kind === 'error' ? 'alert' : 'status'}>{feedback.message}</p>}</div><div className="setting-control">{isField ? children({ id, 'aria-describedby': [descriptionId, feedbackId].filter(Boolean).join(' ') || undefined }) : children}</div></div>;
 }
 
 type ToggleProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'onChange'> & { onChange: (checked: boolean) => void };
@@ -33,28 +36,21 @@ export function SettingsSlider({ value, min = 0, max = 100, unit = '', onChange,
   return <div className="settings-slider-control"><input {...props} className="settings-slider" type="range" min={min} max={max} value={value} aria-valuetext={output} style={{ '--slider-fill': `${max > min ? (value - min) / (max - min) * 100 : 0}%` } as CSSProperties} onChange={event => onChange(Number(event.target.value))} /><output htmlFor={props.id}>{output}</output></div>;
 }
 
-export function SettingsSelect({ children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
-  return <span className="settings-select"><select {...props}>{children}</select><ChevronDown aria-hidden="true" size={14} /></span>;
+type SettingsSelectProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'onChange' | 'value'> & {
+  value: string | number;
+  onValueChange: (value: string) => void;
+};
+
+export function SettingsSelect({ children, value, onValueChange, ...props }: SettingsSelectProps) {
+  const options = Children.toArray(children).flatMap(child => {
+    if (!isValidElement<ComponentProps<'option'>>(child) || child.type !== 'option') return [];
+    return [{ value: String(child.props.value ?? ''), label: Children.toArray(child.props.children).join(''), disabled: child.props.disabled }];
+  });
+  return <ChoiceSelect {...props} variant="settings" value={String(value)} options={options} onValueChange={onValueChange} />;
 }
 
 export function SettingsInput(props: InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={`settings-input ${props.className || ''}`} />;
-}
-
-export function SettingsTextarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={`settings-input settings-textarea ${props.className || ''}`} />;
-}
-
-export function SettingsCheckbox({ children, onChange, ...props }: Omit<ToggleProps, 'children'> & { children: ReactNode }) {
-  const id = useId();
-  return <label className="settings-checkbox" htmlFor={props.id || id}><input {...props} id={props.id || id} type="checkbox" onChange={event => onChange(event.target.checked)} />{children}</label>;
-}
-
-type ChoiceProps = { label: string; value: string; options: readonly { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean };
-
-export function SettingsChoices({ label, value, options, onChange, disabled = false, segmented = false }: ChoiceProps & { segmented?: boolean }) {
-  const name = useId();
-  return <fieldset className={`settings-choices${segmented ? ' settings-segmented' : ''}`} disabled={disabled}><legend className="sr-only">{label}</legend>{options.map(option => <label key={option.value}><input type="radio" name={name} value={option.value} checked={value === option.value} onChange={() => onChange(option.value)} /><span>{option.label}</span></label>)}</fieldset>;
 }
 
 export function SettingsButton({ children, variant = 'default', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'default' | 'primary' | 'danger' }) {
@@ -63,4 +59,23 @@ export function SettingsButton({ children, variant = 'default', ...props }: Butt
 
 export function SettingsNotice({ children, error = false }: { children: ReactNode; error?: boolean }) {
   return <p className={`settings-notice${error ? ' settings-notice-error' : ''}`} role={error ? 'alert' : 'status'}>{children}</p>;
+}
+
+export function SettingsCopyButton({ text, label = 'Copy', iconOnly = false, disabled = false }: { text: string; label?: string; iconOnly?: boolean; disabled?: boolean }) {
+  const [state, setState] = useState<'idle' | 'copying' | 'copied' | 'error'>('idle');
+  useEffect(() => {
+    if (state !== 'copied') return;
+    const timer = setTimeout(() => setState('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [state]);
+  useEffect(() => setState('idle'), [text]);
+  async function copy() {
+    setState('copying');
+    try { await navigator.clipboard.writeText(text); setState('copied'); }
+    catch { setState('error'); }
+  }
+  const name = state === 'copied' ? 'Copied' : state === 'copying' ? 'Copying…' : state === 'error' ? 'Retry copy' : label;
+  return <span className="settings-copy-control"><SettingsButton className={iconOnly ? 'settings-action-icon' : undefined} aria-label={iconOnly ? state === 'copied' ? `${label}: copied` : label : undefined} title={iconOnly ? name : undefined} disabled={disabled || state === 'copying'} onClick={() => void copy()}>
+    {state === 'copied' ? <Check size={15} aria-hidden="true" /> : <Copy size={15} aria-hidden="true" />}{!iconOnly && name}
+  </SettingsButton><span className="sr-only" role="status">{state === 'copied' ? 'Copied to clipboard.' : ''}</span>{state === 'error' && <span className="settings-copy-error" role="alert">Could not copy. Try again.</span>}</span>;
 }

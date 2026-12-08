@@ -3,6 +3,7 @@ import { usePreferences } from '../PreferencesContext';
 import { useEffect, useRef, type RefObject } from 'react';
 import type { PlaybackSource } from '../../shared/api';
 import { notifyPartyControl } from './partyPlayback';
+import { useMediaIntegration } from './mediaIntegration';
 
 export function canResume(time: number, previousDuration: number, duration: number): boolean {
   return Number.isFinite(duration) && duration > 0 && time > 0 && time < duration * 0.95 && Math.abs(previousDuration - duration) <= Math.max(2, duration * 0.02);
@@ -29,6 +30,7 @@ export function Player({ source, videoRef, label, onSave, onReady, onBuffering, 
   onClick?: () => void;
 }) {
   const { preferences, update } = usePreferences();
+  useMediaIntegration(videoRef, preferences.pauseOtherMedia, source.url);
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;

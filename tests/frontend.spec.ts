@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -25,7 +26,7 @@ test('home has real artwork and works at desktop and mobile widths', async ({ pa
 test('save survives reload; series, episodes, and player navigation work', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
-  await page.getByRole('combobox', { name: /List status for Frieren/ }).selectOption('PLANNING');
+  await selectChoice(page.getByRole('combobox', { name: /List status for Frieren/ }), 'PLANNING');
   await page.getByRole('navigation').getByRole('link', { name: 'My List' }).click();
   await expect(page).toHaveURL('/list');
   await expect(page.locator('.saved-grid .poster h3')).toHaveText(/Frieren/);
@@ -40,7 +41,7 @@ test('save survives reload; series, episodes, and player navigation work', async
   await expect(page.locator('.character').first()).toBeVisible();
   await page.getByRole('tab', { name: /Episodes/ }).click();
   await page.getByRole('link', { name: 'Watch episode 1' }).click();
-  await expect(page.getByText('No video source', { exact: true })).toBeVisible();
+  await expect(page.locator('.source-mascot')).toBeVisible();
   await page.getByRole('button', { name: 'Next episode' }).click();
   await expect(page).toHaveURL(/\/watch\/154587\/2$/);
   await page.screenshot({ path: 'test-results/watch.png', fullPage: true });
@@ -105,7 +106,7 @@ test('Discover uses direct category rows and accessible carousel controls', asyn
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('.catalog-row h2')).toHaveText(['Featured', 'Action', 'Adventure', 'Slice of Life']);
-  await expect(page.getByRole('heading', { name: 'Continue Watching', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Watching', exact: true, exact: true })).toHaveCount(0);
   await expect(page.locator('.eyebrow, .editorial, .mood-card, .poster-hover, .round-play')).toHaveCount(0);
   const rail = page.getByRole('group', { name: 'Featured carousel', exact: true });
   const previous = page.getByRole('button', { name: 'Previous Featured', exact: true });
@@ -121,7 +122,7 @@ test('Discover uses direct category rows and accessible carousel controls', asyn
   await page.keyboard.press('ArrowRight');
   await expect(previous).toBeEnabled();
   await rail.locator('.poster-link').first().hover();
-  await expect(rail.locator('.poster svg')).toHaveCount(0);
+  await expect(rail.locator('.poster .metadata-rating')).not.toHaveCount(0);
   for (const [route, heading] of [['/browse', 'Browse anime'], ['/list', 'My List']]) {
     await page.goto(route);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(heading);
@@ -130,7 +131,7 @@ test('Discover uses direct category rows and accessible carousel controls', asyn
   await expect(page.getByRole('menu', { name: 'Profile', exact: true })).toBeVisible();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
   await expect(page).toHaveURL('/settings');
-  await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
   const results = await new AxeBuilder({ page }).analyze();
   expect(results.violations.filter(violation => ['serious', 'critical'].includes(violation.impact || ''))).toEqual([]);
   await expect(page.getByRole('menu')).not.toBeVisible();
@@ -138,7 +139,7 @@ test('Discover uses direct category rows and accessible carousel controls', asyn
 
 test('local playback saves real progress and returns to continue watching', async ({ page }) => {
   await page.goto('/watch/154587/1');
-  await expect(page.getByText('No video source', { exact: true })).toBeVisible();
+  await expect(page.locator('.source-mascot')).toBeVisible();
   const bytes = await page.evaluate(async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 320;
@@ -172,18 +173,18 @@ test('local playback saves real progress and returns to continue watching', asyn
   await player.evaluate(video => (video as HTMLVideoElement).pause());
   await page.getByRole('link', { name: 'Back to series' }).click();
   await page.getByRole('navigation').getByRole('link', { name: 'Discover' }).click();
-  await expect(page.getByRole('heading', { name: 'Continue Watching' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Watching', exact: true })).toBeVisible();
   await expect(page.locator('.continue-card')).toHaveCount(1);
-  await expect(page.locator('.continue-card p')).toHaveText(/Episode 1.*min left/);
-  await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuetext', /minutes remaining/);
+  await expect(page.locator('.continue-playback-meta')).toHaveText(/Episode 1.*minutes? left/);
+  await expect(page.locator('.continue-card').getByRole('progressbar')).toHaveAttribute('aria-valuenow', /\d+/);
   await expect(page.locator('.remaining')).toHaveCount(0);
 });
 
 test('removing a saved title can be undone', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('combobox', { name: /List status for Frieren/ }).selectOption('PLANNING');
+  await selectChoice(page.getByRole('combobox', { name: /List status for Frieren/ }), 'PLANNING');
   await page.goto('/list');
-  await page.getByRole('button', { name: /Remove Frieren/ }).click();
+  await selectChoice(page.getByRole('combobox', { name: /List status for Frieren/ }), '');
   await expect(page.getByRole('heading', { name: 'No saved anime' })).toBeVisible();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(page.locator('.saved-grid .poster')).toHaveCount(1);

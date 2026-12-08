@@ -31,6 +31,21 @@ before(async () => {
 });
 after(() => server.close());
 
+test('provider health has its own endpoint and reports unknown when a sample cannot be tested', async () => {
+  const initial = await fetch(`${root}/api/v1/providers/health`);
+  assert.equal(initial.status, 200);
+  const body = await initial.json();
+  assert.equal(body.cacheMs, 300_000);
+  assert.equal(body.providers.length, 2);
+  let state = body;
+  for (let attempt = 0; attempt < 20 && state.providers.some((entry: { integration: { status: string } }) => entry.integration.status === 'checking'); attempt++) {
+    await new Promise(resolve => setTimeout(resolve, 2));
+    state = await (await fetch(`${root}/api/v1/providers/health`)).json();
+  }
+  assert.equal(state.providers[0].integration.status, 'unknown');
+  assert.equal(state.providers[0].site.status, 'unknown');
+});
+
 test('Discord presence validates requests and does not claim a paused player', async () => {
   const post = (body: unknown, headers = { 'content-type': 'application/json' }) => fetch(`${root}/api/v1/discord/presence`, { method: 'POST', headers, body: JSON.stringify(body) });
   assert.equal((await post({})).status, 400);

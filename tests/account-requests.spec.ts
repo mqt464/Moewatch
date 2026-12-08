@@ -18,7 +18,7 @@ test('automatic focus refreshes are throttled, idle sync reads once, and manual 
     window.dispatchEvent(new Event('online'));
   });
   await sync.click();
-  await expect(sync).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Synced', exact: true })).toBeEnabled();
   expect(refreshes).toEqual(['0', '1']);
 });
 

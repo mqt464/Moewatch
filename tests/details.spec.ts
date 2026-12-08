@@ -40,7 +40,7 @@ test('series episode art, synopsis disclosure and range navigation work at mobil
   await expect(page.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
   await page.getByRole('button', { name: 'Show less' }).click();
   await expect(page.locator('.episode-row').first()).toContainText("The Journey's End");
-  await expect(page.locator('.episode-image').first().locator('img')).toHaveAttribute('src', '/artwork/1-banner.jpg');
+  await expect(page.locator('.episode-row').first().locator('.episode-placeholder')).toBeVisible();
   await expect(page.locator('.episode-row').nth(1).locator('.episode-placeholder')).toBeVisible();
   await page.getByRole('button', { name: 'Next episode range', exact: true }).click();
   await expect(page.locator('.episode-row').first()).toHaveAttribute('href', '/watch/154587/25');

@@ -2,6 +2,7 @@ import { defineConfig, type Plugin, type PreviewServer, type ViteDevServer } fro
 import react from '@vitejs/plugin-react';
 import { resolve } from 'node:path';
 import { createNativeDiscordParty } from './server/discord-party';
+import subtitlePreview from './src/settings/subtitlePreview.json';
 
 export default defineConfig(async () => {
   const { createApiHandler } = await import('./server/app');
@@ -14,7 +15,7 @@ export default defineConfig(async () => {
       else next();
     });
   };
-  return { envDir: false as const, server: { watch: { ignored: ['**/vendor/**', '**/native/**', '**/artifacts/**', '**/test-results/**', '**/src-tauri/**', '**/*.bun-build'] } }, plugins: [react(), {
+  return { envDir: false as const, server: { watch: { ignored: ['**/vendor/**', '**/native/**', '**/artifacts/**', '**/test-results/**', '**/work/select-trace/**', '**/src-tauri/**', '**/*.bun-build'] } }, plugins: [react(), {
     name: 'moewatch-pwa',
     generateBundle(_options, bundle) {
       const assets = Object.keys(bundle).filter(path => /\.(js|css)$/.test(path)).map(path => '/' + path);
@@ -22,7 +23,7 @@ export default defineConfig(async () => {
       const cache = 'moewatch-shell-' + Array.from(version).reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) | 0, 0);
       this.emitFile({ type: 'asset', fileName: 'sw.js', source: `
 const CACHE = ${JSON.stringify(cache)};
-const SHELL = ${JSON.stringify(['/', '/index.html', '/manifest.webmanifest', '/apple-touch-icon.png', '/pwa-192.png', '/pwa-512.png', '/favicon.png', ...assets])};
+const SHELL = ${JSON.stringify(['/', '/index.html', '/manifest.webmanifest', '/apple-touch-icon.png', '/pwa-192.png', '/pwa-512.png', '/favicon.png', subtitlePreview.image, ...assets])};
 self.addEventListener('install', event => event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL))));
 self.addEventListener('activate', event => event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(key => key.startsWith('moewatch-shell-') && key !== CACHE).map(key => caches.delete(key)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', event => {

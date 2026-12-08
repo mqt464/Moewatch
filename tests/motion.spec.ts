@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { test, expect } from '@playwright/test';
 import { curated } from '../src/catalog';
 test.beforeEach(async ({ page }) => { await page.route('**/api/v1/**', route => route.abort()); });
@@ -48,12 +49,12 @@ test('mobile facts reverse, stay inert collapsed and restore desktop geometry', 
 test('removal toast supports Undo and replacement during exit', async ({ page }) => {
  await page.addInitScript(titles => localStorage.setItem('moewatch-library-v1', JSON.stringify({ saved: titles, progress: [] })), curated.slice(0, 2));
  await page.goto('/list');
- await page.getByRole('combobox', { name: 'List status for ' + curated[0].title, exact: true }).selectOption('');
+ await selectChoice(page.getByRole('combobox', { name: 'List status for ' + curated[0].title, exact: true }), '');
  const toast = page.locator('.undo-toast'); await expect(toast).toHaveAttribute('data-open', 'true');
  await toast.getByRole('button', { name: 'Undo', exact: true }).click();
  await expect(page.locator('.saved-poster')).toHaveCount(2);
  await expect(toast).toHaveAttribute('inert', '');
- await page.getByRole('combobox', { name: 'List status for ' + curated[1].title, exact: true }).selectOption('');
+ await selectChoice(page.getByRole('combobox', { name: 'List status for ' + curated[1].title, exact: true }), '');
  await expect(toast).toHaveAttribute('data-open', 'true');
  await toast.getByRole('button', { name: 'Undo', exact: true }).click(); await expect(page.locator('.saved-poster')).toHaveCount(2);
  await expect(toast).toHaveCount(0);

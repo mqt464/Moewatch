@@ -78,7 +78,7 @@ async function playback(value: string, signal: AbortSignal) {
   return { url, audio, subtitles };
 }
 export const anizone: AnimeProvider = {
-  id: provider, name: 'AniZone', configured: true,
+  id: provider, name: 'AniZone', configured: true, website: base,
   async search(query, signal) {
     if (!query.trim() || query.length > 200) throw invalid();
     const data = parseAnizoneJson(await page(`/anime?${new URLSearchParams({ search: query.trim() })}`, signal), 'items: JSON.parse(');

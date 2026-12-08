@@ -23,3 +23,9 @@ test('moving in either direction preserves all rows without mutating saved order
   assert.deepEqual(order, homeRowIds);
   assert.equal(new Set(down).size, homeRowIds.length);
 });
+
+test('Watching defaults to landscape while existing portrait choices survive', () => {
+  assert.equal(readHomeLayout({}).continueStyle, 'landscape');
+  assert.equal(readHomeLayout({ continueStyle: 'invalid' }).continueStyle, 'landscape');
+  assert.equal(readHomeLayout({ continueStyle: 'portrait' }).continueStyle, 'portrait');
+});

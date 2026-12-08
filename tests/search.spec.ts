@@ -26,7 +26,7 @@ test('search restores submitted filters and unfinished text after switching tabs
   await expect(page.locator('.poster')).toHaveCount(8);
 });
 
-for (const reduced of [false, true]) test('poster metadata reuses detail badges and reveals as one group, reduced motion: ' + reduced, async ({ page }) => {
+for (const discover of [false, true]) for (const reduced of [false, true]) test((discover ? 'Discover: ' : 'Search: ') + 'poster metadata reuses detail badges and reveals as one group, reduced motion: ' + reduced, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' });
   const { default: curated } = await import('../src/curated.json', { with: { type: 'json' } });
   const titles = [
@@ -37,9 +37,10 @@ for (const reduced of [false, true]) test('poster metadata reuses detail badges 
     localStorage.setItem('moewatch-library-v1', JSON.stringify({ saved: [anime], progress: [], statuses: { [anime.id]: 'PLANNING' } }));
   }, titles[0]);
   await page.route('**/api/v1/catalog?**', route => route.fulfill({ json: { anime: titles } }));
-  await page.goto('/browse');
-  await expect(page.locator('.search-results [skullet-loading]')).toHaveCount(0);
-  const posters = page.locator('.search-results .poster');
+  await page.goto(discover ? '/' : '/browse');
+  const results = page.locator(discover ? '.catalog-row[aria-label="Trending"]' : '.search-results');
+  await expect(results.locator('[skullet-loading]')).toHaveCount(0);
+  const posters = results.locator('.poster');
   await expect(posters).toHaveCount(2);
   const first = posters.first();
   const reveal = first.locator('.poster-metadata-reveal > .metadata-chip').first();
@@ -57,12 +58,12 @@ for (const reduced of [false, true]) test('poster metadata reuses detail badges 
     ]);
     await expect(first.locator('.poster-top-shade')).toHaveCSS('opacity', '1');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    expect(await first.evaluate(poster => {
+    expect(await first.evaluate((poster, discover) => {
       const metadata = poster.querySelector('.poster-metadata')!.getBoundingClientRect();
       const shade = poster.querySelector('.poster-top-shade')!.getBoundingClientRect();
       const badges = Array.from(poster.querySelectorAll('.metadata-chip')).map(badge => badge.getBoundingClientRect());
-      return Math.abs(shade.bottom - metadata.bottom - 32) < 1 && new Set(badges.map(rect => rect.top)).size < badges.length;
-    })).toBe(true);
+      return Math.abs(shade.bottom - metadata.bottom - 32) < 1 && (discover || new Set(badges.map(rect => rect.top)).size < badges.length);
+    }, discover)).toBe(true);
     expect(await first.evaluate(poster => {
       const cover = poster.querySelector('.poster-image')!.getBoundingClientRect();
       return Array.from(poster.querySelectorAll('.metadata-chip')).every(badge => {
@@ -79,9 +80,9 @@ for (const reduced of [false, true]) test('poster metadata reuses detail badges 
   await page.mouse.move(0, 0);
   await first.locator('.poster-link').hover();
   await expect(reveal).toHaveCSS('opacity', '1');
-  const accessibility = await new AxeBuilder({ page }).include('.browse-page').analyze();
+  const accessibility = await new AxeBuilder({ page }).include(discover ? '.home-content' : '.browse-page').analyze();
   expect(accessibility.violations.filter(violation => ['serious', 'critical'].includes(violation.impact || ''))).toEqual([]);
-  await page.screenshot({ path: 'test-results/search-metadata-hover-' + reduced + '.png', fullPage: true });
+  await page.screenshot({ path: 'test-results/' + (discover ? 'discover' : 'search') + '-metadata-hover-' + reduced + '.png', fullPage: true });
   await page.mouse.move(0, 0);
   await page.keyboard.press('Tab');
   await first.locator('.poster-link').focus();

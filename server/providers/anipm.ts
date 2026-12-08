@@ -44,7 +44,7 @@ function interval(value: unknown) {
   return typeof v?.start === 'number' && typeof v.end === 'number' && Number.isFinite(v.start) && Number.isFinite(v.end) && v.start >= 0 && v.end > v.start ? { start: v.start, end: v.end } : undefined;
 }
 export const anipm: AnimeProvider = {
-  id: provider, name: 'Ani.pm', configured: true,
+  id: provider, name: 'Ani.pm', configured: true, website: base,
   async search(query, signal) {
     if (!query.trim() || query.length > 200) throw new ApiError('INVALID_REQUEST', 'Invalid search query', 400, provider);
     const body = await api(`search?${new URLSearchParams({ q: query.trim() })}`, signal);

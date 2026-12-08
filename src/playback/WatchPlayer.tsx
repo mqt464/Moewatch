@@ -1,3 +1,4 @@
+import { captureResumeFrame } from '../episodeThumbnail';
 import { PlayerChoice } from './PlayerChoice';
 import { AnimeTitle } from '../AnimeTitle';
 import { useEffect, useRef, useState } from 'react';
@@ -93,6 +94,7 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   function save(force = false, player = video.current) {
     if (!player || !Number.isFinite(player.duration) || player.duration <= 0 || (!force && Date.now() - lastSave.current < 5000)) return;
     lastSave.current = Date.now();
+    captureResumeFrame(anime.id, episode, player);
     onProgress({ anime, episode, time: player.currentTime, duration: player.duration, updated: Date.now() });
   }
 

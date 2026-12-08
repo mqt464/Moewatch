@@ -1,4 +1,5 @@
-import type { ApiErrorBody, ApiErrorCode, AvailabilityResponse, PlaybackRequest, PlaybackResponse, ProviderId, ProviderStatus, ServersResponse, AudioPreference } from '../shared/api';
+import type { ApiErrorBody, ApiErrorCode, AvailabilityResponse, PlaybackRequest, PlaybackResponse, ProviderId, ProviderStatus, ProviderHealth, ServersResponse, AudioPreference } from '../shared/api';
+import { providerIds, type ProviderHealthCheck } from '../shared/api';
 
 export const providerNames = { reanime: 'Re:Anime', anikoto: 'KotoPlay / AniKoto', miruro: 'Miruro', mkissa: 'mKissa', gotaku: 'Gotaku', anipm: 'ani.pm', anizone: 'AniZone', kickassanime: 'KickAssAnime' };
 export const providerIcons: Record<ProviderId, string> = { reanime: '/providers/reanime.png', anikoto: '/providers/anikoto.png', miruro: '/providers/miruro.png', gotaku: '/providers/gotaku.png', mkissa: '/providers/mkissa.png', anipm: '/providers/anipm.png', anizone: '/providers/anizone.png', kickassanime: '/providers/kickassanime.ico' };
@@ -24,6 +25,21 @@ export async function fetchProviders(signal?: AbortSignal) {
   const result = await apiRequest<{ providers: ProviderStatus[] }>('/providers', { signal });
   if (!Array.isArray(result.providers)) throw new ApiError('UPSTREAM_ERROR', 'Moewatch returned invalid provider data.');
   return result;
+}
+export async function fetchProviderHealth(signal?: AbortSignal) {
+  const result = await apiRequest<{ providers: unknown }>('/providers/health', { signal });
+  function check(value: unknown): value is ProviderHealthCheck {
+    return typeof value === 'object' && value !== null && 'status' in value && typeof value.status === 'string' &&
+      ['checking', 'working', 'failed', 'blocked', 'unreachable', 'unknown', 'unconfigured'].includes(value.status) &&
+      'detail' in value && typeof value.detail === 'string' && 'checkedAt' in value &&
+      (value.checkedAt === null || typeof value.checkedAt === 'number' && Number.isFinite(value.checkedAt));
+  }
+  function entry(value: unknown): value is ProviderHealth {
+    return typeof value === 'object' && value !== null && 'id' in value && providerIds.some(id => id === value.id) &&
+      'integration' in value && check(value.integration) && 'site' in value && check(value.site);
+  }
+  if (!Array.isArray(result.providers) || !result.providers.every(entry)) throw new ApiError('UPSTREAM_ERROR', 'Moewatch returned invalid provider health data.');
+  return { providers: result.providers };
 }
 export async function fetchAvailability(animeId: number, signal?: AbortSignal, provider?: ProviderId) {
   const result = await apiRequest<AvailabilityResponse>(`/anime/${animeId}/availability${provider ? `?provider=${provider}` : ""}`, { signal });

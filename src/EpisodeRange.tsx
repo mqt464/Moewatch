@@ -9,12 +9,20 @@ export function EpisodeRange({ episodes, page, change, jump }: { episodes: numbe
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   function placePopover() {
-    const rect = trigger.current?.getBoundingClientRect();
-    if (!rect || !panel.current) return;
-    const top = Math.max(16, Math.min(rect.bottom + 8, innerHeight - 240));
-    panel.current.style.top = `${top}px`;
-    panel.current.style.left = `${Math.max(16, Math.min(rect.right - 280, innerWidth - 296))}px`;
-    panel.current.style.maxHeight = `${innerHeight - top - 16}px`;
+    const bounds = trigger.current?.getBoundingClientRect();
+    const surface = panel.current;
+    if (!bounds || !surface) return;
+    const zoom = Number(getComputedStyle(document.documentElement).zoom) || 1;
+    const width = innerWidth / zoom, height = innerHeight / zoom;
+    const bottom = bounds.bottom / zoom, top = bounds.top / zoom;
+    surface.style.width = `${Math.min(280, width - 32)}px`;
+    const below = height - bottom - 24, above = top - 24;
+    const upwards = below < Math.min(surface.scrollHeight, 320) && above > below;
+    const available = Math.max(0, upwards ? above : below);
+    surface.style.maxHeight = `${available}px`;
+    surface.style.top = `${upwards ? Math.max(16, top - Math.min(surface.scrollHeight, available) - 8) : bottom + 8}px`;
+    surface.style.left = `${Math.max(16, Math.min(bounds.right / zoom - surface.offsetWidth, width - surface.offsetWidth - 16))}px`;
+    surface.style.transformOrigin = upwards ? 'right bottom' : 'right top';
   }
   useEffect(() => {
     if (!open) return;
@@ -33,10 +41,14 @@ export function EpisodeRange({ episodes, page, change, jump }: { episodes: numbe
         onBeforeToggle={event => {
           event.currentTarget.dataset.instant = String(keyboardInput());
           if (event.newState !== 'open' || !panel.current) return;
-          placePopover();
+          const surface = event.currentTarget;
+          surface.dataset.positioned = 'false';
+          queueMicrotask(() => { if (surface.matches(':popover-open')) { placePopover(); surface.dataset.positioned = 'true'; } });
         }} onToggle={event => {
           const expanded = event.newState === 'open'; setOpen(expanded);
           if (expanded) {
+            placePopover();
+            event.currentTarget.dataset.positioned = 'true';
             panel.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest' });
             input.current?.focus({ preventScroll: true });
           }

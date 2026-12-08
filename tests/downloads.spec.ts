@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
@@ -178,14 +179,31 @@ test('local storage includes other disk usage and unused space', async ({ page }
   expect(widths).toEqual([0.5, 0.005, 0.0005, 49.4945, 50]);
 });
 
+test('empty download categories leave no leading gap in the storage bar', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/settings/downloads');
+  await expect(page.getByText('0 B used by downloads', { exact: true })).toHaveCount(0);
+  const heading = page.locator('.download-storage-heading');
+  await expect(heading).toContainText('Local storage');
+  await expect(heading).toContainText('476.8 MB available');
+  const bar = page.locator('.download-storage-bar');
+  await expect(bar.locator('span')).toHaveCount(2);
+  const bounds = await bar.boundingBox();
+  const other = await bar.locator('.storage-other').boundingBox();
+  const unused = await bar.locator('.storage-unused').boundingBox();
+  expect(other!.x).toBeCloseTo(bounds!.x, 1);
+  expect(other!.x + other!.width).toBeCloseTo(unused!.x, 1);
+  expect(unused!.x + unused!.width).toBeCloseTo(bounds!.x + bounds!.width, 1);
+});
+
 test('Download settings show storage categories and allow a LAN client to change the host folder', async ({ page }) => {
   const { requests } = await fixture(page, true);
   await page.goto('/settings/downloads');
   await expect(page.getByRole('heading', { name: 'Downloads', exact: true })).toBeVisible();
-  await expect(page.locator('.download-settings .setting-title').first()).toHaveText('Local storage');
+  await expect(page.locator('.download-storage-heading > span').first()).toHaveText('Local storage');
   await expect(page.getByText('Shown when the video includes subtitle tracks.')).toHaveCount(0);
   await expect(page.getByRole('img', { name: /Downloads use/ })).toBeVisible();
-  await page.getByRole('combobox', { name: 'Download quality' }).selectOption('1080');
+  await selectChoice(page.getByRole('combobox', { name: 'Download quality' }), '1080');
   await page.getByRole('button', { name: 'Change folder' }).click();
   await page.getByRole('textbox', { name: 'Host folder' }).fill('D:\\Anime');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -196,6 +214,22 @@ test('Download settings show storage categories and allow a LAN client to change
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/downloads/mobile-settings.png' });
+});
+
+test('download location copies the full path and failed saves show feedback on their row', async ({ page }) => {
+  await fixture(page, true);
+  await page.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (text: string) => { document.documentElement.dataset.copiedPath = text; } } }));
+  await page.route('**/api/v1/downloads/settings', route => route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Could not save download settings.' } } }));
+  await page.goto('/settings/downloads');
+  await expect(page.getByRole('button', { name: 'Copy download location', exact: true })).toBeEnabled();
+  const path = await page.locator('.settings-path > span').first().textContent();
+  await page.getByRole('button', { name: 'Copy download location', exact: true }).click();
+  expect(await page.evaluate(() => document.documentElement.dataset.copiedPath)).toBe(path);
+  await expect(page.getByRole('button', { name: 'Copy download location: copied' })).toBeVisible();
+  await selectChoice(page.getByRole('combobox', { name: 'Simultaneous downloads' }), '2');
+  const row = page.locator('.setting-row').filter({ hasText: 'Simultaneous downloads' });
+  await expect(row.getByRole('alert')).toContainText('Could not save download settings.');
+  await expect(row.getByRole('combobox')).toBeEnabled();
 });
 
 for (const audio of ['sub', 'dub'] as const) test(`downloaded sub episodes play and seek with ${audio} preference after reload without checking providers`, async ({ page }) => {

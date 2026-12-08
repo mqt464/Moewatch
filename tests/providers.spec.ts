@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { expect, test, type Page } from '@playwright/test';
 import { curated } from '../src/catalog';
 import { providerIds, type PlaybackRequest, type ProviderId } from '../shared/api';
@@ -49,7 +50,7 @@ for (const provider of ['anizone', 'kickassanime'] as const) test(`${provider} a
   await page.addInitScript(value => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: value, audio: 'dub' })), provider);
   await page.goto('/settings/playback');
   const row = page.locator(`[data-provider-id="${provider}"]`);
-  await expect(row.locator('.provider-status-configured')).toBeVisible();
+  await expect(row.locator('.provider-health-indicator')).toHaveCount(2);
   await expect(row.locator('img')).toHaveJSProperty('complete', true);
   await page.goto('/watch/154587/1');
   await expect.poll(() => requests.length).toBeGreaterThan(0);
@@ -149,10 +150,10 @@ test('failed availability checks keep providers selectable and local video acces
 test('provider configuration and audio preferences retain the existing controls', async ({ page }) => {
   await fixture(page);
   await page.goto('/settings/playback');
-  await page.getByText('Dubbed', { exact: true }).click();
+  await selectChoice(page.getByRole('combobox', { name: 'Preferred audio' }), 'dub');
   await page.reload();
-  await expect(page.getByRole('radio', { name: 'Dubbed', exact: true })).toBeChecked();
-  await expect(page.locator('.provider-status-configured')).toHaveCount(2);
+  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
+  await expect(page.locator('.provider-health-indicator')).toHaveCount(providerIds.length * 2);
   await expect(page.locator('[data-provider-id]')).toHaveCount(providerIds.length);
 });
 
@@ -160,7 +161,7 @@ test('configuration failures retain unknown provider status', async ({ page }) =
   await fixture(page);
   await page.route('**/api/v1/providers', route => route.abort());
   await page.goto('/settings/playback');
-  await expect(page.locator('.provider-status-unknown')).toHaveCount(providerIds.length);
+  await expect(page.locator('.provider-status-unknown')).toHaveCount(providerIds.length * 2);
 });
 
 test('server recovery restores position and playback speed', async ({ page }) => {

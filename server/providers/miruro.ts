@@ -48,7 +48,7 @@ function selections(data: Record<string, unknown>) {
   return rows(data.tracks).filter(t => ['sub', 'ssub', 'dub'].includes(String(t.track))).flatMap(t => rows(t.providers).flatMap(p => rows(p.servers).filter(s => rows(s.streams).some(v => ['hls','mp4','webm'].includes(String(v.format)) && absoluteUrl(v.url, base))).map(s => ({ track: String(t.track), provider: String(p.provider), server: String(s.server), p, s }))));
 }
 export const miruro: AnimeProvider = {
-  id: 'miruro', name: 'Miruro', configured: true,
+  id: 'miruro', name: 'Miruro', configured: true, website: base,
   async search(query, signal): Promise<ProviderTitle[]> {
     if (!query.trim() || query.length > 200) throw new ApiError('INVALID_REQUEST', 'Invalid search query', 400, 'miruro');
     const body = await catalog('', { q: query.trim(), limit: '15' }, signal);

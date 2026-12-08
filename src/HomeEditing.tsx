@@ -46,7 +46,7 @@ export function EditableHomeRow({ id, layout, change, move, children }: { id: Ho
       <button className="icon-button" aria-label={`Move ${name} up`} disabled={index === 0} onClick={() => { const target = layout.order[index - 1]; if (target) move(id, target); }}><ArrowUp size={18} aria-hidden="true" /></button>
       <button className="icon-button" aria-label={`Move ${name} down`} disabled={index === layout.order.length - 1} onClick={() => { const target = layout.order[index + 1]; if (target) move(id, target); }}><ArrowDown size={18} aria-hidden="true" /></button>
       <label><input type="checkbox" checked={!hidden} onChange={() => change({ ...layout, hidden: hidden ? layout.hidden.filter(row => row !== id) : [...layout.hidden, id] })} />Show {name}</label>
-      {id === 'watching' && <label>Cards <SettingsSelect aria-label="Watching card style" value={layout.continueStyle} onChange={event => change({ ...layout, continueStyle: event.target.value === 'landscape' ? 'landscape' : 'portrait' })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></SettingsSelect></label>}
+      {id === 'watching' && <label>Cards <SettingsSelect aria-label="Watching card style" value={layout.continueStyle} onValueChange={value => change({ ...layout, continueStyle: value === 'landscape' ? 'landscape' : 'portrait' })}><option value="portrait">Portrait</option><option value="landscape">Landscape</option></SettingsSelect></label>}
     </div>
     {!hidden && <div className="home-row-preview" inert>{children}</div>}
   </div>;

@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { test, expect } from '@playwright/test';
 import { curated } from '../src/catalog';
 
@@ -56,12 +57,12 @@ test('My List groups statuses in order and hides empty groups', async ({ page })
   await page.goto('/list');
   await expect(page.locator('.library-group > h2')).toHaveText(['Watching', 'Paused', 'Planning', 'Completed', 'Dropped']);
   await expect(page.getByRole('region', { name: 'Watching', exact: true }).locator('.poster')).toHaveCount(2);
-  await page.getByRole('combobox', { name: `List status for ${curated[3].title}` }).selectOption('PLANNING');
+  await selectChoice(page.getByRole('combobox', { name: `List status for ${curated[3].title}` }), 'PLANNING');
   await expect(page.locator('.library-group > h2')).toHaveText(['Watching', 'Planning', 'Completed', 'Dropped']);
   await expect(page.getByRole('region', { name: 'Planning', exact: true }).locator('.poster')).toHaveCount(2);
 });
 
-test('Discover Watching uses standard posters and only Watching entries', async ({ page }) => {
+test('Discover Watching uses portrait posters when selected and only Watching entries', async ({ page }) => {
   await page.route('**/api/v1/**', route => route.abort());
   await page.addInitScript(({ titles }) => {
     localStorage.setItem('moewatch-library-v1', JSON.stringify({
@@ -70,6 +71,8 @@ test('Discover Watching uses standard posters and only Watching entries', async 
     }));
   }, { titles: curated.slice(0, 4) });
   await page.goto('/');
+  await page.evaluate(() => { const value = JSON.parse(localStorage.getItem('moewatch-settings-v1') || '{}'); localStorage.setItem('moewatch-settings-v1', JSON.stringify({ ...value, homeLayout: { ...value.homeLayout, continueStyle: 'portrait' } })); });
+  await page.reload();
   const row = page.getByRole('region', { name: 'Watching', exact: true });
   await expect(row.locator('.poster')).toHaveCount(1);
   await expect(row.locator('.poster h3')).toHaveText(curated[0].title);
@@ -87,27 +90,33 @@ test('expired session offers sign-in without claiming OAuth is unconfigured', as
   await expect(page.getByText('AniList sign-in is not configured on this server.')).toHaveCount(0);
 });
 
-test('list status persists, omits the active menu option and supports removal', async ({ page }) => {
+test('list status persists, marks the active menu option and supports removal', async ({ page }) => {
   await page.route('**/api/v1/**', route => route.abort());
   await page.goto('/anime/154587');
   const status = page.getByRole('combobox', { name: /List status for Frieren/ });
   await expect(status).toBeEnabled();
-  await status.selectOption('CURRENT');
-  await expect(status).toHaveValue('CURRENT');
-  await expect(status.locator('option[value="CURRENT"]')).toHaveAttribute('hidden', '');
-  await status.selectOption('DROPPED');
+  await status.click();
+  await expect(status).toHaveAttribute('aria-expanded', 'true');
+  await status.click();
+  await expect(status).toHaveAttribute('aria-expanded', 'false');
+  await selectChoice(status, 'CURRENT');
+  await expect(status).toHaveAttribute('value', 'CURRENT');
+  await status.click();
+  await expect(page.getByRole('option', { name: 'Watching', exact: true })).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
+  await selectChoice(status, 'DROPPED');
   await page.reload();
-  await expect(status).toHaveValue('DROPPED');
-  await status.selectOption('COMPLETED');
-  await expect(status).toHaveValue('COMPLETED');
+  await expect(status).toHaveAttribute('value', 'DROPPED');
+  await selectChoice(status, 'COMPLETED');
+  await expect(status).toHaveAttribute('value', 'COMPLETED');
   await page.screenshot({ path: 'test-results/list-status-desktop.png' });
   await page.setViewportSize({ width: 375, height: 900 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/list-status-mobile.png' });
   await page.goto('/list');
   const saved = page.getByRole('combobox', { name: /List status for Frieren/ });
-  await expect(saved).toHaveValue('COMPLETED');
-  await saved.selectOption('');
+  await expect(saved).toHaveAttribute('value', 'COMPLETED');
+  await selectChoice(saved, '');
   await expect(page.locator('.saved-grid .poster')).toHaveCount(0);
 });
 
@@ -127,11 +136,11 @@ test('connected status selection updates AniList through the sync API', async ({
   });
   await page.goto('/anime/154587');
   const status = page.getByRole('combobox', { name: /List status for Frieren/ });
-  await expect(status).toHaveValue('CURRENT');
-  await status.selectOption('COMPLETED');
+  await expect(status).toHaveAttribute('value', 'CURRENT');
+  await selectChoice(status, 'COMPLETED');
   await expect.poll(() => written?.status).toBe('COMPLETED');
   expect(written?.progress).toBe(anime.episodes);
-  await expect(status).toHaveValue('COMPLETED');
+  await expect(status).toHaveAttribute('value', 'COMPLETED');
 });
 
 test('clearing connected history stays cleared after sync and reload', async ({ page }) => {
@@ -148,9 +157,11 @@ test('clearing connected history stays cleared after sync and reload', async ({ 
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}').library?.progress?.length)).toBe(1);
   page.on('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.getByRole('button', { name: 'Clear history', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.goto('/settings/account');
   await page.getByRole('button', { name: 'Sync now', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Sync now', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Synced', exact: true })).toBeEnabled();
   await page.reload();
   await expect(page.getByRole('button', { name: 'Sync now', exact: true })).toBeEnabled();
   const library = await page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}').library);

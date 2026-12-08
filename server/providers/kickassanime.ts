@@ -72,7 +72,7 @@ async function selections(ep: Episode, signal: AbortSignal) {
   return found;
 }
 export const kickassanime: AnimeProvider = {
-  id: provider, name: 'KickAssAnime', configured: true,
+  id: provider, name: 'KickAssAnime', configured: true, website: base,
   async search(query, signal) {
     if (!query.trim() || query.length > 200) throw invalid();
     const data = await api('search', signal, { query: query.trim() });

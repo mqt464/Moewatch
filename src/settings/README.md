@@ -5,8 +5,8 @@ Follow Rei's settings structure: a narrow category sidebar, one page title, and 
 Only expose settings that provide value. Current categories:
 
 - Account: compact AniList profile, sign-in, sign-out, and manual sync.
-- Appearance: home editor, title language, release years, and home layout reset.
-- Integrations, desktop only: Discord activity and watchparty toggles.
+- Appearance: shared home section visibility and order, hero, Watching card style (landscape by default), presets and reset; title language, card size, multi-select card details and background artwork. Card titles remain visible below artwork; release years are available only in card details. Home sections reorder using drag handles or arrow keys while a handle is focused.
+- Integrations, desktop only: Discord activity, watchparty, and default-off Pause other media toggles. Media control uses Windows media sessions and restores only sessions Moewatch successfully paused.
 - Playback: audio, resume, automatic skips, and provider priority. The player settings panel contains only Provider and Server.
 - Subtitles: enabled state, size, background opacity, and live preview.
 - Downloads: storage usage, quality, host folder, simultaneous series, and storage limit. Downloads stop when disk space is low.

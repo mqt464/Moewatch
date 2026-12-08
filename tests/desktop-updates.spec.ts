@@ -18,7 +18,7 @@ test('desktop checks at startup and installs only after a click', async ({page})
 test('web app does not invoke desktop updates', async ({page}) => {
  await page.route('**/api/v1/**', route => route.abort());
  await page.goto('/settings/about');
- await expect(page.getByRole('button',{name:'Check for updates'})).toBeDisabled();
+ await expect(page.getByRole('button',{name:'Check for updates'})).toHaveCount(0);
  await expect(page.locator('.profile-update-dot')).toHaveCount(0);
  await page.getByRole('button', { name: 'Profile menu' }).click();
  await expect(page.getByRole('menuitem', { name: 'Install update' })).toHaveCount(0);
@@ -48,7 +48,10 @@ test('profile CTA appears after detection and supports retrying a failed install
  await expect(profile).toHaveAccessibleDescription('Update available');
  const install = page.getByRole('menuitem', { name: 'Install update', exact: true });
  await install.click();
- await expect(page.getByRole('status')).toHaveText('Update failed. Try again.');
+ await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+ await page.getByRole('link', { name: 'About', exact: true }).click();
+ await expect(page.getByText('Update failed. Try again.', { exact: true })).toBeVisible();
+ await profile.click();
  await install.click();
  await expect.poll(() => page.evaluate(() => (window as unknown as {desktopCalls:string[]}).desktopCalls)).toContain('plugin:process|restart');
 });

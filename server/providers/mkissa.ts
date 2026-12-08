@@ -129,7 +129,7 @@ async function getShow(titleId: string, signal: AbortSignal) {
 export const mkissa: AnimeProvider = {
   id: provider,
   name: 'MKissa',
-  configured: true,
+  configured: true, website: site,
 
   async search(term, signal) {
     const cleaned = term.trim();

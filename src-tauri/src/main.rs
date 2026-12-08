@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod media;
+mod media_sessions;
 use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent, menu::{Menu, MenuItem}, tray::{TrayIconBuilder, TrayIconEvent, MouseButton, MouseButtonState}};
 use tauri_plugin_shell::{ShellExt, process::CommandChild};
 use std::{sync::{Arc, Mutex}, net::{TcpListener, TcpStream}, time::Duration};
@@ -27,6 +29,8 @@ fn keep_running(app: &tauri::AppHandle) -> bool {
 }
 fn main() {
  let app = tauri::Builder::default()
+  .manage(media::MediaControl::new())
+  .invoke_handler(tauri::generate_handler![media::set_media_playing])
   .plugin(tauri_plugin_shell::init())
   .plugin(tauri_plugin_updater::Builder::new().build())
   .plugin(tauri_plugin_process::init())
@@ -89,6 +93,7 @@ fn main() {
    }
   }).build(tauri::generate_context!()).expect("Unable to start Moewatch");
  app.run(|app, event| { if let tauri::RunEvent::Exit = event {
+  if let Some(media) = app.try_state::<media::MediaControl>() { let _ = media.set_playing(false); }
   if let Some(server) = app.try_state::<Server>() { server.stop(); }
  }});
 }

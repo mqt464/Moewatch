@@ -4,6 +4,7 @@ export interface AnimeProvider {
   id: ProviderId;
   name: string;
   configured: boolean;
+  website?: string;
   note?: string;
   search(query: string, signal: AbortSignal): Promise<ProviderTitle[]>;
   match(anime: AnimeIdentity, signal: AbortSignal): Promise<TitleMatch>;

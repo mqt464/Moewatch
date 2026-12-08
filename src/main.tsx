@@ -1,4 +1,6 @@
+import { episodeThumbnailUrl } from './episodeThumbnail';
 import { EpisodeRange } from './EpisodeRange';
+import { CalendarPage } from './CalendarPage';
 import { SearchCategories } from './SearchCategories';
 import { AnimeTitle } from './AnimeTitle';
 import { SeriesMetadata } from './SeriesMetadata';
@@ -12,18 +14,21 @@ import { apiRequest } from './api';
 import { keyboardInput, usePresence } from './motion';
 import { SeriesFacts } from './SeriesFacts';
 import './pwa';
+import { connectExternalLinks } from './externalLinks';
+connectExternalLinks();
 import { connectSharedStorage } from './sharedStorage';
 import { checkDesktopUpdates } from './settings/DesktopUpdates';
 void checkDesktopUpdates().catch(() => {});
 import { DocumentScrollbar } from './DocumentScrollbar';
-import React, { Component, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { Component, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, NavLink, Outlet, useLocation, useNavigate, useViewTransitionState, useParams, useSearchParams } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Info, Play, Search, X } from 'lucide-react';
 import { Skeleton, SkeletonBox, SkulletProvider } from 'skullet/react';
 import { cachedAnime, curated, fetchAnime, fetchCatalog, type Anime } from './catalog';
 import { heroFraming } from './artwork';
-import { featuredHero } from './featured';
+import { featuredHero, heroCandidates } from './featured';
+import { HeroDots } from './HeroDots';
 import { HeroMetadata, RatingBadge, PopularityBadge, EpisodesBadge, YearBadge } from './HeroMetadata';
 import { emptyLibrary, episodeNumber, libraryStatus, type Library, type Progress } from './library';
 import { AccountProvider, useAccount } from './AccountContext';
@@ -79,6 +84,7 @@ function Header() {
         <NavLink to="/" end>Discover</NavLink>
         <NavLink to={`/browse${browseQuery ? `?${browseQuery}` : ''}`}>Search</NavLink>
         <NavLink to="/list">My List</NavLink>
+        <NavLink to="/calendar">Calendar</NavLink>
         {hasDownloads && <NavLink to="/library">Library</NavLink>}
       </nav>
       <div className="header-actions"><DownloadsPopover /><ProfileMenu /></div>
@@ -87,7 +93,7 @@ function Header() {
   </>;
 }
 
-function Poster({ anime, showYear = false, showBadges = false, watching = false, progress }: { anime: Anime; showYear?: boolean; showBadges?: boolean; watching?: boolean; progress?: Progress }) {
+function Poster({ anime, showBadges = false, watching = false, progress }: { anime: Anime; showYear?: boolean; showBadges?: boolean; watching?: boolean; progress?: Progress }) {
   const { preferences } = usePreferences();
   const { statusFor } = useAccount();
   const listStatus = showBadges ? statusFor(anime) : null;
@@ -95,23 +101,23 @@ function Poster({ anime, showYear = false, showBadges = false, watching = false,
   return <article className="poster">
     <Link to={'/anime/' + anime.id} className="poster-link">
       <div className="poster-image"><Artwork src={anime.cover} />
-        {showBadges && <>
-          <div className="poster-metadata">
+        <div className="poster-metadata">
             <div className="poster-top-shade" aria-hidden="true" />
             {listStatus && <span className="metadata-chip metadata-status">{listStatusLabels[listStatus]}</span>}
             <div className="poster-metadata-reveal">
-              <RatingBadge anime={anime} />
-              <PopularityBadge anime={anime} />
-              <EpisodesBadge anime={anime} />
-              <YearBadge anime={anime} />
+              {preferences.cardDetails.includes('format') && <span className="metadata-chip metadata-format">{anime.format}</span>}
+              {preferences.cardDetails.includes('rating') && <RatingBadge anime={anime} />}
+              {preferences.cardDetails.includes('popularity') && <PopularityBadge anime={anime} />}
+              {preferences.cardDetails.includes('episodes') && <EpisodesBadge anime={anime} />}
+              {preferences.cardDetails.includes('year') && <YearBadge anime={anime} />}
             </div>
           </div>
-        </>}{(watching || progress) && <div className="poster-playback">
+        {(watching || progress) && <div className="poster-playback">
         <span className="poster-episode">Episode {progress?.episode || 1}</span>
         <span className="progress-track" role="progressbar" aria-label={`${anime.title} episode progress`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ transform: `scaleX(${percent / 100})` }} /></span>
       </div>}</div>
       <h3 title={preferences.titleLanguage === 'romaji' ? anime.romaji || anime.title : anime.title}><AnimeTitle anime={anime} /></h3>
-      {!showBadges && (showYear || preferences.showYears) && anime.year > 0 && <p>{anime.year}</p>}    </Link>
+          </Link>
   </article>;
 }
 
@@ -192,7 +198,7 @@ function RecommendedResults({ userId, library, accountLoading, lastSynced }: { u
     {error && <button className="text-link" onClick={() => setRetry(value => value + 1)}>Retry</button>}
   </section>;
   return <Skeleton id="home-recommended" data={items} sample={curated} label="Loading AniList recommendations">
-    {items => <Carousel title="Recommended" count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} />)}</Carousel>}
+    {items => <Carousel title="Recommended" count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</Carousel>}
   </Skeleton>;
 }
 
@@ -251,13 +257,17 @@ function Home() {
     });
     return () => controller.abort();
   }, [retry]);
+  const heroItems = useMemo(() => {
+    const first = featuredHero.current();
+    return first ? [first, ...heroCandidates(titles ?? curated).filter(anime => anime.id !== first.id)].slice(0, 4) : [];
+  }, [titles]);
   const watching = library.saved.filter(anime => ['CURRENT', 'REPEATING'].includes(libraryStatus(library, anime) ?? ''));
   const resume = library.progress.find(item => item.anime.id === featured?.id);
   function renderRow(id: HomeRowId): React.ReactNode {
-    if (id === 'watching') return watching.length ? <Carousel title="Watching" count={watching.length} wide={layout.continueStyle === 'landscape'}>{watching.map(anime => layout.continueStyle === 'landscape' ? <ContinueCard key={anime.id} anime={anime} progress={library.progress.find(item => item.anime.id === anime.id)} /> : <Poster key={anime.id} anime={anime} watching progress={library.progress.find(item => item.anime.id === anime.id)} />)}</Carousel> : editing ? <p>No watching titles</p> : null;
+    if (id === 'watching') return watching.length ? <Carousel title="Watching" count={watching.length} wide={layout.continueStyle === 'landscape'}>{watching.map(anime => layout.continueStyle === 'landscape' ? <ContinueCard key={anime.id} anime={anime} progress={library.progress.find(item => item.anime.id === anime.id)} /> : <Poster key={anime.id} anime={anime} showBadges watching progress={library.progress.find(item => item.anime.id === anime.id)} />)}</Carousel> : editing ? <p>No watching titles</p> : null;
     if (id === 'recommended') return <><Recommended />{editing && <p className="home-edit-note">Recommendations require an AniList account.</p>}</>;
-    if (id === 'trending') return <Skeleton id="home-trending" data={titles} sample={curated} label="Loading trending anime">{items => <Carousel title={live ? 'Trending' : 'Featured'} href="/browse" count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} />)}</Carousel>}</Skeleton>;
-    return <Skeleton id={'home-' + id} data={categories[id]} sample={curated.filter(anime => anime.genres.includes(id))} label={'Loading ' + id + ' anime'}>{items => items.length > 0 ? <Carousel title={id} href={'/browse?genre=' + encodeURIComponent(id)} count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} />)}</Carousel> : editing ? <p>No titles available</p> : null}</Skeleton>;
+    if (id === 'trending') return <Skeleton id="home-trending" data={titles} sample={curated} label="Loading trending anime">{items => <Carousel title={live ? 'Trending' : 'Featured'} href="/browse" count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</Carousel>}</Skeleton>;
+    return <Skeleton id={'home-' + id} data={categories[id]} sample={curated.filter(anime => anime.genres.includes(id))} label={'Loading ' + id + ' anime'}>{items => items.length > 0 ? <Carousel title={id} href={'/browse?genre=' + encodeURIComponent(id)} count={items.length}>{items.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</Carousel> : editing ? <p>No titles available</p> : null}</Skeleton>;
   }
   return <>
     {(!layout.hero || editing) && <h1 className="sr-only">{editing ? 'Edit homepage' : 'Discover'}</h1>}
@@ -276,6 +286,7 @@ function Home() {
           <ListStatus anime={featured} compact />
         </div>
       </div>
+      <HeroDots items={heroItems} active={heroItems.findIndex(anime => anime.id === featured.id)} select={setFeatured} />
     </section>
     </div>
     }</Skeleton>}
@@ -431,7 +442,7 @@ function SeriesContent({ anime }: { anime: Anime }) {
   const remaining = inProgress ? Math.max(0, Math.ceil((progress.duration - progress.time) / 60)) : null;
   const length = current ? Math.ceil(progress.duration / 60) : anime.duration;
   return <Link to={'/watch/' + anime.id + '/' + episode} className={'episode-row' + (inProgress ? ' is-current' : '')} aria-current={inProgress ? 'true' : undefined} key={episode}>
-    <div className="episode-image"><Artwork src={`/api/v1/anime/${anime.id}/episodes/${episode}/thumbnail?provider=${preferences.provider}&audio=${preferences.audio}&providerOrder=${preferences.providerOrder.join(",")}`} fallback={<span className="episode-placeholder" aria-hidden="true" />} /><div className="episode-playback"><p><span className="episode-label-number">Episode {episode}</span><span className="episode-time">{remaining !== null ? remaining + ' min left' : length ? length + ' min' : ''}</span></p><span className="episode-progress-track" role="progressbar" aria-label={'Episode ' + episode + ' progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><span className="episode-progress" style={{ width: percent + '%' }} /></span></div></div>
+    <div className="episode-image"><Artwork src={episodeThumbnailUrl(anime.id, episode, preferences)} fallback={<span className="episode-placeholder" aria-hidden="true" />} /><div className="episode-playback"><p><span className="episode-label-number">Episode {episode}</span><span className="episode-time">{remaining !== null ? remaining + ' min left' : length ? length + ' min' : ''}</span></p><span className="episode-progress-track" role="progressbar" aria-label={'Episode ' + episode + ' progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><span className="episode-progress" style={{ width: percent + '%' }} /></span></div></div>
     <div className="episode-copy"><h3>{artwork?.title || 'Episode ' + episode}</h3></div>
   </Link>;
 })}</div> : <p className="muted">Episode information unavailable.</p>}</> : tab === 'Characters' ? anime.characters.length ? <div className="character-grid">{anime.characters.map(character => <article className="character" key={character.name}><Artwork src={character.image} alt={character.name} /><div><h3>{character.name}</h3><p>{character.role.toLowerCase()}</p></div></article>)}</div> : <p className="muted">Character information unavailable.</p> : tab === 'Discussions' ? <Discussions key={anime.id} mediaId={anime.id} /> : anime.related.length ? <div className="poster-grid">{anime.related.map(related => <article className="poster" key={related.id}><Link to={`/anime/${related.id}`}><div className="poster-image"><Artwork src={related.cover} alt={related.title} /></div><h3>{related.title}</h3><p>{related.relation.replaceAll('_', ' ').toLowerCase()}</p></Link></article>)}</div> : <p className="muted">No related anime.</p>}</section>{anime.episodeArtwork?.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu' || e.titleSource === 'jikan') && <p className="data-note">Episode metadata: {anime.episodeArtwork.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu') && <a href="https://kitsu.app" target="_blank" rel="noreferrer">Kitsu</a>}{anime.episodeArtwork.some(e => e.titleSource === 'jikan') && <>{anime.episodeArtwork.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu') ? ' · ' : ''}<a href="https://myanimelist.net" target="_blank" rel="noreferrer">MyAnimeList</a></>}</p>}</div></>;
@@ -499,6 +510,7 @@ const router = createBrowserRouter([{ element: <WatchpartyProvider><App /></Watc
   { path: '/', element: <><title>Discover — Moewatch</title><Home /></> },
   { path: '/browse', element: <><title>Search — Moewatch</title><Browse /></> },
   { path: '/list', element: <><title>My List — Moewatch</title><MyList /></> },
+  { path: '/calendar', element: <><title>Calendar — Moewatch</title><CalendarPage /></> },
   { path: '/library', element: <><title>Library — Moewatch</title><DownloadLibrary /></> },
   { path: '/settings/:section?', element: <><title>Settings — Moewatch</title><SettingsPage /></> },
   { path: '/anime/:id', element: <Series /> },

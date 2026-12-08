@@ -1,3 +1,4 @@
+import { subtitleTextStyle } from './subtitleAppearance';
 import { PlayerChoice } from './PlayerChoice';
 import { usePresence } from '../motion';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -280,7 +281,7 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
       <h2 id="watch-check-title">{watchPrompt === 'sleep' ? 'Sleep timer finished' : 'Still watching?'}</h2>
       <div className="language-options"><button type="button" autoFocus onClick={keepWatching}>Keep watching</button><button type="button" onClick={() => setWatchPrompt(null)}>Stop watching</button></div>
     </dialog>}
-    <div className="subtitle-overlay"  role="group" aria-label="Subtitles">{cues.filter(cue => time>=cue.start && time<cue.end).map((cue,index) => <span key={index} style={{ fontSize: `calc(clamp(18px, 2.1vw, 32px) * ${preferences.subtitleSize / 100})`, backgroundColor: `rgba(0,0,0,${preferences.subtitleBackground / 100})` }}>{cue.text}</span>)}</div>
+    <div className="subtitle-overlay" role="group" aria-label="Subtitles">{cues.filter(cue => time>=cue.start && time<cue.end).map((cue,index) => <span key={index} className="subtitle-text" style={subtitleTextStyle(preferences)}>{cue.text}</span>)}</div>
     <div className={'cinema-bottom'+(hidden?' is-idle':'')+(renderedPanel?' has-panel':'')} inert={hidden} aria-hidden={hidden}>
       {note && <p role="status">{note}</p>}
       {renderedPanel && <section {...presence} ref={panelRef} className={"cinema-panel"+(renderedPanel==='subtitles'?' subtitle-panel':'')+(!panel?' is-closing':'')} aria-label={renderedPanel==='settings'?'Playback settings':'Subtitle settings'} onKeyDown={event => {if(event.key==='Escape'){setPanel('');document.getElementById(panel==='settings'?'player-settings':'player-captions')?.focus();}}}>

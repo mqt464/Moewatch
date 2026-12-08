@@ -1,5 +1,8 @@
 import { TtlCache } from './infrastructure/cache';
+import { createProviderHealth } from './provider-health';
 import { createEpisodeMetadata } from './catalog/episodes';
+import { validateCalendar } from './catalog/calendar';
+import { fetchRelatedCalendar } from './catalog/calendarRelations';
 import { createServer as nodeServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { hostname, networkInterfaces } from 'node:os';
 import type { ProviderId, AnimeIdentity, AudioPreference, PlaybackAttempt, PlaybackRequest, ProviderPreference, ProviderAvailability, ProviderEpisode, ProviderServer } from '../shared/api';
@@ -105,6 +108,7 @@ function validatePlayback(value: unknown): PlaybackRequest {
 export function createApiHandler(options: AppOptions = {}) {
   let closed = false;
   const all = (options.providers ?? defaultProviders).map(cacheProvider);
+  const providerHealth = createProviderHealth(options.providers ?? defaultProviders);
   const allowedHosts = new Set(['localhost', '127.0.0.1', '::1', hostname().toLowerCase(), ...Object.values(networkInterfaces()).flatMap(entries => entries?.map(entry => entry.address.toLowerCase()) ?? [])]);
   if (process.env.MOEWATCH_PUBLIC_ORIGIN) allowedHosts.add(new URL(process.env.MOEWATCH_PUBLIC_ORIGIN).hostname.toLowerCase());
   const catalog = options.catalog ?? createAniListCatalog();
@@ -406,7 +410,13 @@ export function createApiHandler(options: AppOptions = {}) {
         if (method === 'DELETE' && entry) { await account.remove(request, positive(entry[1]), controller.signal); return send(response, 200, { ok: true }); }
       }
       if (method === 'GET' && route === 'health') return send(response, 200, { status: 'ok' });
+      if (method === 'POST' && route === 'calendar') {
+        if (!request.headers['content-type']?.startsWith('application/json')) throw new ApiError('INVALID_REQUEST', 'Expected application/json', 415);
+        const input = validateCalendar(await readJson(request));
+        return send(response, 200, { entries: await withTimeout(child => fetchRelatedCalendar(input, child), controller.signal, 30_000) });
+      }
       if (method === 'GET' && route === 'providers') return send(response, 200, { providers: all.map(provider => ({ id: provider.id, name: provider.name, configured: provider.configured, status: provider.configured ? 'configured' : 'unconfigured', note: provider.note })) });
+      if (method === 'GET' && route === 'providers/health') return send(response, 200, { providers: providerHealth.read(), cacheMs: 300_000 });
       if (method === 'GET' && route === 'catalog') {
         const search = url.searchParams.get('search')?.trim().slice(0, 100) || undefined;
         const genre = url.searchParams.get('genre')?.trim().slice(0, 60) || undefined;
@@ -485,6 +495,7 @@ export function createApiHandler(options: AppOptions = {}) {
   return Object.assign(handler, { close: () => {
     if (closed) return;
     closed = true;
+    providerHealth.close();
     clearTimeout(presenceExpiry); party.close(); discord.close(); media.close(); void downloads.close().catch(() => {});
   } });
 }

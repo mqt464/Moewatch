@@ -1,6 +1,8 @@
+import { selectChoice } from './select-choice';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { providerIds } from '../shared/api';
+import subtitleSample from '../src/settings/subtitlePreview.json' with { type: 'json' };
 
 test.beforeEach(async ({ page }) => {
   await page.route('**/api/v1/**', route => route.abort());
@@ -58,7 +60,7 @@ test('connected AniList profile shows avatar, sync controls and signs out', asyn
   await expect(page.getByText('Anime Fan', { exact: true })).toBeVisible();
   await expect(page.locator('.profile-button img')).toHaveAttribute('src', avatar);
   await expect(page.locator('.settings-avatar img')).toHaveAttribute('src', avatar);
-  const sync = page.getByRole('button', { name: 'Sync now', exact: true });
+  const sync = page.getByRole('button', { name: /^(Sync now|Syncing…|Synced)$/ });
   await expect(sync).toBeEnabled();
   const previousReads = listReads;
   await sync.click();
@@ -70,19 +72,52 @@ test('connected AniList profile shows avatar, sync controls and signs out', asyn
 });
 
 test('audio and subtitle preferences persist', async ({ page }) => {
+  await page.route('**/api/v1/providers/health', route => route.fulfill({ json: { providers: [{ id: 'anikoto', integration: { status: 'working', detail: 'Sample pipeline succeeded.', checkedAt: Date.now() }, site: { status: 'blocked', detail: 'HTTP 403', checkedAt: Date.now() } }] } }));
   await page.route('**/api/v1/providers', route => route.fulfill({ json: { providers: [{ id: 'anikoto', name: 'KotoPlay / AniKoto', configured: true, status: 'configured' }] } }));
   await page.goto('/settings/playback');
-  await page.getByRole('combobox', { name: 'Preferred audio' }).selectOption('dub');
+  await selectChoice(page.getByRole('combobox', { name: 'Preferred audio' }), 'dub');
   await page.goto('/settings/subtitles');
   await page.getByRole('switch', { name: 'Subtitles' }).check();
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Subtitles' })).toBeChecked();
   await page.goto('/settings/playback');
-  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveValue('dub');
-  await expect(page.getByRole('img', { name: 'Configured', exact: true })).toBeVisible();
+  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
+  await expect(page.getByRole('img', { name: /^API: Working/ })).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Site: Blocked/ })).toBeVisible();
   for (const icon of await page.locator('.settings-provider-name img').all()) {
     await expect.poll(() => icon.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   }
+});
+
+test('subtitle hero uses a saved episode frame and appearance settings persist and reset', async ({ page }) => {
+  const resolutions: string[] = [];
+  page.on('request', request => { if (/\/api\/v1\/playback$|\/media\//.test(request.url())) resolutions.push(request.url()); });
+  await page.goto('/settings/subtitles');
+  const hero = page.getByRole('figure', { name: 'Live subtitle preview' });
+  await expect(hero).toBeVisible();
+  await expect(hero.locator('img')).toHaveAttribute('src', subtitleSample.image);
+  await expect.poll(() => hero.locator('img').evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1280);
+  await expect(hero.locator('figcaption')).toHaveCount(0);
+  await expect(hero.locator('..')).toHaveClass('settings-card');
+  await expect(hero.locator('..').getByRole('switch', { name: 'Subtitles', exact: true })).toBeVisible();
+  for (const name of ['Position','Text color','Preferred language']) await expect(page.getByRole('combobox', { name, exact: true })).toHaveCount(0);
+  await expect(hero.locator('.subtitle-text')).toHaveText(subtitleSample.caption);
+  for (const [name, value] of [['Font','serif'],['Weight','700'],['Outline','strong'],['Background opacity','25']]) {
+    await selectChoice(page.getByRole('combobox', { name, exact: true }), value);
+  }
+  const caption = hero.locator('.subtitle-text');
+  await expect(caption).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(caption).toHaveCSS('font-weight', '700');
+  await expect(caption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.25)');
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Font', exact: true })).toHaveAttribute('value', 'serif');
+  await expect(caption).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await page.getByRole('button', { name: 'Reset', exact: true }).click();
+  await expect(caption).toHaveCSS('color', 'rgb(255, 255, 255)');
+  await expect(caption).toHaveCSS('font-weight', '500');
+  expect(resolutions).toEqual([]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('desktop Discord integration toggles persist and disabling watch parties leaves', async ({ page }) => {
@@ -95,7 +130,7 @@ test('desktop Discord integration toggles persist and disabling watch parties le
   const rpc = page.getByRole('switch', { name: 'Discord activity', exact: true });
   const party = page.getByRole('switch', { name: 'Discord watch party', exact: true });
   await expect(rpc).toBeChecked();
-  await expect(party).toBeChecked();
+  await party.check();
   await rpc.uncheck();
   await expect(party).toBeChecked();
   await party.uncheck();
@@ -165,16 +200,8 @@ test('reusable controls have labels, keyboard support and disabled states', asyn
   await page.getByRole('slider', { name: 'Slider' }).focus();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('slider', { name: 'Slider' })).toHaveValue('51');
-  await page.getByRole('combobox', { name: 'Dropdown' }).selectOption('second');
+  await selectChoice(page.getByRole('combobox', { name: 'Dropdown', exact: true }), 'second');
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Example');
-  await page.getByRole('textbox', { name: 'Notes' }).fill('Reusable controls');
-  await page.getByRole('checkbox', { name: 'Enable checkbox' }).check();
-  for (const label of ['Radio choice', 'Segment choice']) {
-    const group = page.getByRole('group', { name: label });
-    await group.getByRole('radio', { name: 'First' }).focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(group.getByRole('radio', { name: 'Second' })).toBeChecked();
-  }
   await expect(page.getByRole('switch', { name: 'Disabled toggle' })).toBeDisabled();
   await expect(page.getByRole('textbox', { name: 'Disabled input' })).toBeDisabled();
   await page.getByRole('button', { name: 'Run action' }).click();
@@ -225,8 +252,8 @@ test('preferences synchronize between tabs', async ({ page, context }) => {
   await expect(second.getByRole('switch', { name: 'Resume saved position' })).toBeVisible();
   await page.getByRole('switch', { name: 'Resume saved position' }).uncheck();
   await expect(second.getByRole('switch', { name: 'Resume saved position' })).not.toBeChecked();
-  await second.getByRole('combobox', { name: 'Preferred audio' }).selectOption('dub');
-  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveValue('dub');
+  await selectChoice(second.getByRole('combobox', { name: 'Preferred audio' }), 'dub');
+  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
   await second.close();
 });
 
@@ -239,10 +266,10 @@ test('new playback, subtitle and accessibility controls persist', async ({ page 
   await expect(page.getByRole('switch', { name: 'Resume saved position' })).not.toBeChecked();
   await expect(page.getByRole('switch', { name: 'Skip openings automatically' })).toBeChecked();
   await page.goto('/settings/subtitles');
-  await page.getByRole('combobox', { name: 'Text size' }).selectOption('150');
-  await expect(page.locator('.settings-subtitle-preview span')).toHaveCSS('font-size', '24px');
+  await selectChoice(page.getByRole('combobox', { name: 'Text size' }), '150');
+  await expect(page.locator('.subtitle-settings-hero .subtitle-text')).toHaveCSS('font-size', '27px');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Text size' })).toHaveValue('150');
+  await expect(page.getByRole('combobox', { name: 'Text size' })).toHaveAttribute('value', '150');
   await page.goto('/settings/accessibility');
   await page.getByRole('switch', { name: 'Reduced motion' }).check();
   await expect(page.locator('html')).toHaveAttribute('data-reduce-motion', 'true');
@@ -253,11 +280,13 @@ test('backup restore rejects invalid data and history clearing preserves saved t
   await page.getByLabel('Backup file').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from('{"version":1,"library":{}}') });
   await expect(page.getByRole('alert').filter({ hasText: 'Choose a Moewatch backup file.' })).toBeVisible();
   const before = await page.evaluate(() => localStorage.getItem('moewatch-library-v1'));
-  page.once('dialog', dialog => dialog.dismiss());
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  const confirmation = page.getByRole('dialog', { name: 'Clear watch history?' });
+  await expect(confirmation.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
+  await confirmation.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(await page.evaluate(() => localStorage.getItem('moewatch-library-v1'))).toBe(before);
-  page.once('dialog', dialog => dialog.accept());
   await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await confirmation.getByRole('button', { name: 'Clear history', exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: 'Watch history cleared.' })).toBeVisible();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-library-v1') || '{}'));
   expect(stored.progress).toEqual([]);

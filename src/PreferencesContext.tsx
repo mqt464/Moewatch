@@ -15,6 +15,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   useEffect(() => {
     document.documentElement.style.zoom = String(preferences.textSize / 100);
+    const root = document.documentElement;
+    root.dataset.cardSize = preferences.cardSize;
+    root.dataset.titleDisplay = preferences.titleDisplay;
+    root.dataset.backgroundArtwork = preferences.backgroundArtwork;
+    root.dataset.accent = 'pink';
+    root.dataset.theme = 'dark';
     document.documentElement.dataset.reduceMotion = String(preferences.reduceMotion);
     try { localStorage.setItem(preferencesKey, JSON.stringify(preferences)); setError(''); }
     catch { setError('Settings could not be saved. Changes will last only until you reload this page.'); }

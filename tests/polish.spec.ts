@@ -96,7 +96,7 @@ test('reduced motion skips navigation animations', async ({ page }) => {
   await page.goto('/');
   await page.locator('.hero-actions').getByRole('link', { name: 'Watch', exact: true }).click();
   await expect(page).toHaveURL('/watch/154587/1');
-  await expect(page.getByText('Sources could not be checked. Try another provider.', { exact: true })).toBeVisible();
+  await expect(page.locator('.source-mascot')).toBeVisible();
   expect(errors).toEqual([]);
   await expect(page.locator('.page-scene')).toHaveCSS('animation-name', 'none');
 });

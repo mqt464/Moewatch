@@ -16,13 +16,10 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://moewatch-signin.mqt464.workers.dev/*"
+          "url": "https://*"
         },
         {
-          "url": "https://anilist.co/*"
-        },
-        {
-          "url": "http://*:17847/*"
+          "url": "http://*"
         }
       ]
     }

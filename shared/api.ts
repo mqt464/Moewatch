@@ -12,6 +12,8 @@ export type ProviderEpisode = { id: string; number: number; title?: string; kind
 export const canTryEpisodeAudio = (episode: ProviderEpisode, audio: AudioPreference) => episode.audio.includes(audio) || episode.audioStatus === 'unknown';
 export type ProviderServer = { id: string; name: string; audio: AudioPreference };
 export type ProviderStatus = { id: ProviderId; name: string; configured: boolean; status: 'configured' | 'unconfigured'; note?: string };
+export type ProviderHealthCheck = { status: 'checking' | 'working' | 'failed' | 'blocked' | 'unreachable' | 'unknown' | 'unconfigured'; detail: string; checkedAt: number | null };
+export type ProviderHealth = { id: ProviderId; integration: ProviderHealthCheck; site: ProviderHealthCheck };
 export type ProviderAvailability = { provider: ProviderId; status: 'available' | 'not-found' | 'ambiguous' | 'error'; titleId?: string; episodes: ProviderEpisode[]; error?: ApiErrorBody['error'] };
 export type AvailabilityResponse = { animeId: number; providers: ProviderAvailability[] };
 export type EpisodesResponse = { animeId: number; provider: ProviderId; episodes: ProviderEpisode[] };

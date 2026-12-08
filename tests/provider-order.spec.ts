@@ -1,4 +1,12 @@
 import { test, expect } from '@playwright/test';
+import { providerIds } from '../shared/api';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/api/v1/providers/health', route => route.fulfill({ json: { providers: providerIds.map(id => ({ id,
+    integration: { status: 'working', detail: 'Source resolution succeeded.', checkedAt: Date.now() },
+    site: { status: 'working', detail: 'Website responded.', checkedAt: Date.now() },
+  })) } }));
+});
 
 test('provider drag saves priority and survives reload', async ({ page }) => {
   await page.goto('/settings/playback');
@@ -41,8 +49,30 @@ test('provider card clips corners and status bars have a readable size', async (
   await expect(list).toHaveCSS('overflow', 'hidden');
   await expect(list).toHaveCSS('border-radius', '10px');
   const status = page.locator('.provider-status-bars').first();
-  await expect(status.locator('i')).toHaveCount(12);
+  await expect(status.locator('i')).toHaveCount(6);
+  await expect(page.locator('.provider-health').first().locator('i')).toHaveCount(12);
+  await expect(page.locator('.provider-health').first()).toHaveCSS('gap', '3px');
   await expect(status.locator('i').first()).toHaveCSS('height', '17px');
+});
+
+test('API and site health remain separate and unknown replaces stale health after an API failure', async ({ page }) => {
+  await page.clock.install();
+  let failed = false;
+  await page.route('**/api/v1/providers/health', route => failed ? route.abort() : route.fulfill({ json: { providers: [{ id: 'reanime',
+    integration: { status: 'failed', detail: 'Sample source resolution failed.', checkedAt: 1700000000000 },
+    site: { status: 'working', detail: 'Website responded successfully.', checkedAt: 1700000000000 },
+  }] } }));
+  await page.goto('/settings/playback');
+  const row = page.locator('[data-provider-id="reanime"]');
+  await expect(row.getByRole('img', { name: /^API: Failed/ })).toBeVisible();
+  await expect(row.getByRole('img', { name: /^Site: Working/ })).toBeVisible();
+  await expect(row.locator('.provider-health-indicator').first()).toHaveAttribute('title', /Last checked/);
+  failed = true;
+  await page.clock.fastForward(60_001);
+  await expect(row.getByRole('img', { name: /^API: Unknown/ })).toBeVisible();
+  await expect(row.getByRole('img', { name: /^Site: Unknown/ })).toBeVisible();
+  await page.setViewportSize({ width: 375, height: 812 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 test('dragging can reverse direction before release', async ({ page }) => {

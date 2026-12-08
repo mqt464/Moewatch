@@ -1199,6 +1199,51 @@ test('subtitle appearance applies without a delay control', async ({ page }) => 
   await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
 });
 
+test('extended subtitle appearance settings apply to actual playback captions', async ({ page }) => {
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ subtitles: true, subtitleFont: 'serif', subtitleColor: 'yellow', subtitleWeight: 700, subtitleOutline: 'strong', subtitlePosition: 'top', subtitleBackground: 25 })));
+ await fixture(page);
+ const caption = page.locator('.subtitle-overlay .subtitle-text').first();
+ await expect(caption).toHaveText('A journey begins.');
+ await expect(caption).toHaveCSS('color', 'rgb(255, 255, 255)');
+ await expect(caption).toHaveCSS('font-weight', '700');
+ await expect(caption).toHaveCSS('font-family', /Georgia/);
+ await expect(caption).toHaveCSS('background-color', 'rgba(0, 0, 0, 0.25)');
+ await expect(page.locator('.subtitle-overlay')).not.toHaveAttribute('data-position');
+ await expect(caption).not.toHaveCSS('text-shadow', 'none');
+});
+
+test('CC retains the subtitles toggle when returning from the audio options view', async ({ page }) => {
+ await fixture(page);
+ await page.getByRole('button', { name: 'Subtitles', exact: true }).click();
+ const menu = page.getByRole('region', { name: 'Subtitle settings' });
+ const toggle = menu.getByRole('switch', { name: 'Subtitles', exact: true });
+ await expect(toggle).toBeVisible();
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-checked', 'true');
+ const audio = menu.getByRole('button', { name: /^Audio/ });
+ await audio.click();
+ await expect(toggle).toBeHidden();
+ const subbed = menu.getByRole('button', { name: 'Subbed', exact: true });
+ await expect(subbed).toBeFocused();
+ await expect(subbed).toHaveAttribute('aria-pressed', 'true');
+ await page.keyboard.press('Escape');
+ await expect(audio).toBeFocused();
+ await expect(toggle).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-checked', 'true');
+ await audio.click();
+ await subbed.click();
+ await expect(toggle).toBeVisible();
+ await expect(toggle).toHaveAttribute('aria-checked', 'true');
+ await toggle.click();
+ await expect(toggle).toHaveAttribute('aria-checked', 'false');
+ await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
+ const settings = page.getByRole('region', { name: 'Playback settings' });
+ await settings.getByRole('button', { name: /^Provider/ }).click();
+ await expect(settings.getByRole('button', { name: /^Server/ })).toBeHidden();
+ await page.keyboard.press('Escape');
+ await expect(settings.getByRole('button', { name: /^Server/ })).toBeVisible();
+});
+
 test('player preference updates preserve focus in captions and settings', async ({ page }) => {
  await fixture(page);
  await page.getByRole('button', { name: 'Subtitles', exact: true }).click();

@@ -73,7 +73,7 @@ export async function resolveGotakuServer(serverId: string, signal: AbortSignal)
 }
 
 export const gotaku: AnimeProvider = {
-  id, name: 'Gotaku', configured: true,
+  id, name: 'Gotaku', configured: true, website: gotakuOrigin,
   async search(query, signal) {
     signal.throwIfAborted();
     const q = query.trim();

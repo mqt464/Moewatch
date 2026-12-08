@@ -54,7 +54,7 @@ export function parseAnikotoServers(html: string): { link: string; name: string;
 }
 
 export const anikoto: AnimeProvider = {
-  id: 'anikoto', name: 'KotoPlay / AniKoto', configured: true,
+  id: 'anikoto', name: 'KotoPlay / AniKoto', configured: true, website: base,
   async search(query, signal): Promise<ProviderTitle[]> {
     if (!query.trim() || query.length > 200) throw new ApiError('INVALID_REQUEST', 'Invalid search query', 400, 'anikoto');
     const data = record(await json(`${base}/ajax/anime/search?keyword=${encodeURIComponent(query.trim())}`, 'anikoto', signal, `${base}/`));

@@ -1,3 +1,4 @@
+import { selectChoice } from './select-choice';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import curated from '../src/curated.json' with { type: 'json' };
@@ -23,7 +24,7 @@ test('settings opens editing; cancel, save, reset and navigation preserve the ri
   await page.getByRole('button', { name: 'Move Watching down' }).click();
   await page.getByRole('checkbox', { name: 'Show Action', exact: true }).uncheck();
   await page.getByRole('checkbox', { name: 'Show hero' }).uncheck();
-  await page.getByRole('combobox', { name: 'Watching card style' }).selectOption('landscape');
+  await selectChoice(page.getByRole('combobox', { name: 'Watching card style' }), 'landscape');
   await bar.getByRole('button', { name: 'Save', exact: true }).click();
   await page.reload();
   await expect(bar).toHaveCount(0);
@@ -32,7 +33,7 @@ test('settings opens editing; cancel, save, reset and navigation preserve the ri
   await page.goto('/settings/appearance');
   await page.getByRole('link', { name: 'Customize home' }).click();
   await expect(page.locator('[data-home-row]').first()).toHaveAttribute('data-home-row', 'recommended');
-  await expect(page.getByRole('combobox', { name: 'Watching card style' })).toHaveValue('landscape');
+  await expect(page.getByRole('combobox', { name: 'Watching card style' })).toHaveAttribute('value', 'landscape');
   await bar.getByRole('button', { name: 'Reset layout' }).click();
   await page.getByRole('link', { name: 'Search', exact: true }).click();
   await expect(page).toHaveURL('/browse');
