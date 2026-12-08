@@ -6,7 +6,7 @@
   align-items: start;
   gap: 32px;
   min-height: calc(100svh - 90px);
-  padding: 132px var(--gutter) 80px;
+  padding: calc(132px + env(safe-area-inset-top, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)) max(80px, env(safe-area-inset-bottom, 0px)) max(var(--gutter), env(safe-area-inset-left, 0px));
   font-size: 13px;
 }
 .settings-sidebar { position: sticky; top: 32px; justify-self: end; width: 160px; }
@@ -105,7 +105,7 @@ html[data-reduce-motion='true'] .button:active, html[data-reduce-motion='true'] 
   .settings-sidebar { width: 144px; }
 }
 @media (max-width: 600px) {
-  .settings-layout { display: block; padding-top: 140px; padding-bottom: 50px; }
+  .settings-layout { display: block; padding-top: calc(140px + env(safe-area-inset-top, 0px)); padding-bottom: max(50px, env(safe-area-inset-bottom, 0px)); }
   .settings-sidebar { position: static; width: 100%; margin-bottom: 28px; }
   .settings-back { display: none; }
   .settings-sidebar nav { display: flex; gap: 4px; padding: 4px; }

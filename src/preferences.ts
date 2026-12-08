@@ -3,7 +3,7 @@ export const preferencesKey = 'moewatch-settings-v1';
 import { providerIds, type AudioPreference, type ProviderId, type ProviderPreference } from '../shared/api';
 import type { DownloadQuality } from '../shared/downloads';
 
-export const defaultPreferences = { titleLanguage: 'english', autoNext: true, skipOpening: false, skipEnding: false, resumePlayback: true, subtitleLanguage: 'en', subtitleSize: 100, subtitleBackground: 50, textSize: 100, homeLayout: defaultHomeLayout, providerOrder: [...providerIds] as ProviderId[], discordRpc: true, discordWatchParty: false, showYears: false, reduceMotion: false, provider: 'auto' as ProviderPreference, audio: 'sub' as AudioPreference, providerFallback: true, subtitles: false, volume: 1, muted: false, downloadQuality: 720 as DownloadQuality };
+export const defaultPreferences = { titleLanguage: 'english', autoNext: true, skipOpening: false, skipEnding: false, resumePlayback: true, subtitleLanguage: 'en', subtitleSize: 100, subtitleBackground: 50, textSize: 100, homeLayout: defaultHomeLayout, providerOrder: [...providerIds] as ProviderId[], discordRpc: true, discordWatchParty: false, showYears: false, reduceMotion: false, provider: 'auto' as ProviderPreference, audio: 'sub' as AudioPreference, subtitles: false, volume: 1, muted: false, downloadQuality: 720 as DownloadQuality };
 export type Preferences = typeof defaultPreferences;
 
 export function readPreferences(raw: string | null): Preferences {
@@ -32,7 +32,6 @@ export function readPreferences(raw: string | null): Preferences {
       volume: typeof value.volume === 'number' && Number.isFinite(value.volume) && value.volume >= 0 && value.volume <= 1 ? value.volume : defaultPreferences.volume,
       muted: typeof value.muted === 'boolean' ? value.muted : defaultPreferences.muted,
       subtitles: typeof value.subtitles === 'boolean' ? value.subtitles : defaultPreferences.subtitles,
-      providerFallback: typeof value.providerFallback === 'boolean' ? value.providerFallback : defaultPreferences.providerFallback,
     };
   } catch { return { ...defaultPreferences }; }
 }

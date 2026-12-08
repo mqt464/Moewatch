@@ -3,8 +3,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { curated } from '../src/catalog';
 import { readFileSync } from 'node:fs';
 import { emptyParty, type PartyStatus } from '../shared/watchparty';
+import { providerIds } from '../shared/api';
 const media=readFileSync('tests/fixtures/player-flower.mp4');
-async function choosePlayerAudio(page: Page, label: 'Subtitled' | 'Dubbed') {
+async function choosePlayerAudio(page: Page, label: 'Subbed' | 'Dubbed') {
  await page.getByRole('button', { name: /^Audio/ }).click();
  await page.getByRole('button', { name: label, exact: true }).click();
 }
@@ -12,9 +13,11 @@ async function chooseBackupServer(page: Page) {
  await page.getByRole('button', { name: /^Server/ }).click();
  await page.getByRole('button', { name: 'Backup', exact: true }).click();
 }
-async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boolean; dub?: boolean; subtitles?: boolean; providerSkips?: { intro?: { start: number; end: number }; outro?: { start: number; end: number } }; skipUnavailable?: boolean; party?: boolean } = {}) {
+async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boolean; sub?: boolean; dub?: boolean; subtitles?: boolean; providerSkips?: { intro?: { start: number; end: number }; outro?: { start: number; end: number } }; skipUnavailable?: boolean; party?: boolean } = {}) {
  let party: PartyStatus = { ...emptyParty, enabled: true, room: 'fixture-room', self: '10', members: ['Mina', 'Alex', 'Sam', 'Rin', 'Yuki', 'Kai'].map((name,index) => ({ id: String(index + 10), name, avatar: 'data:image/svg+xml,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="30" height="30" viewBox="0 0 30 30"><rect width="30" height="30" fill="${['#4aaf74','#e4b37c','#8b83c9','#d58e9d','#7da6bf','#c59cba'][index]}"/><circle cx="15" cy="11" r="5" fill="#fff"/><path d="M5 30v-3a10 10 0 0 1 20 0v3" fill="#fff"/></svg>`) })) };
  if (options.party) await page.addInitScript(() => {
+   const key = 'moewatch-settings-v1';
+   localStorage.setItem(key, JSON.stringify({ ...JSON.parse(localStorage.getItem(key) || '{}'), discordWatchParty: true }));
    Object.defineProperty(window, 'EventSource', { value: class {
      onmessage: ((event: MessageEvent) => void) | null = null;
      onerror: (() => void) | null = null;
@@ -39,7 +42,12 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boole
    return;
  }
  if(path.endsWith('/account')) return route.fulfill({json:{user:null,configured:false}});
- if(path.endsWith('/availability'))return route.fulfill({json:{animeId:154587,providers:[{provider:'anikoto',status:'available',episodes:[1,3].map(number=>({id:String(number),number,kind:'regular',audio:options.dub===false?['sub']:['sub','dub']}))}]}});
+ if(path.endsWith('/availability')) {
+  const provider = new URL(route.request().url()).searchParams.get('provider') || 'anikoto';
+  return route.fulfill({json:{animeId:154587,providers:[provider === 'anikoto'
+   ? {provider,status:'available',episodes:[1,3].map(number=>({id:String(number),number,kind:'regular',audio:options.sub===false?['dub']:options.dub===false?['sub']:['sub','dub']}))}
+   : {provider,status:'not-found',episodes:[]}]}});
+ }
  if(path.endsWith('/servers'))return route.fulfill({json:{servers:[{id:'main',name:'Main',audio:'sub'},{id:'backup',name:'Backup',audio:'sub'}]}});
  if(path.endsWith('/playback'))return route.fulfill({json:{provider:'anikoto',server:{id:'main',name:'Main'},...options.providerSkips,sources:options.hls?[{url:'/media/player-flower.m3u8',type:'hls'}]:[{url:'/media/fixture.mp4',type:'mp4',quality:'1080p'},{url:'/media/second.mp4',type:'mp4',quality:'720p'}],subtitles:options.subtitles===false?[]:[{url:'/media/sub.vtt',format:'vtt',label:'English',language:'en'}],attempts:[]}});
  if(path.includes('/skip-times/'))return route.fulfill({json:options.skipUnavailable?{status:'unavailable'}:{status:'available',malId:52991,intro:{start:0,end:2},outro:{start:4,end:5}}});
@@ -85,19 +93,55 @@ for (const hls of [false, true]) test(`shared preference updates do not restart 
 });
 
 test('fatal HLS errors unload media and a new server still plays', async ({ page }) => {
- await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto', providerFallback: false })));
+ await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto' })));
  await page.route('**/media/player-flower.m3u8', route => route.fulfill({ contentType: 'application/vnd.apple.mpegurl', body: 'invalid playlist' }));
- await fixture(page, { hls: true, waitForMedia: false });
+ await fixture(page);
+ await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'backup', name: 'Backup' }, sources: [{ url: '/media/player-flower.m3u8', type: 'hls' }], subtitles: [], attempts: [] } }));
+ await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
+ await chooseBackupServer(page);
  await expect(page.getByRole('alert')).toHaveText('This stream cannot be played. Try another server.');
  await expect(page.locator('video')).not.toHaveAttribute('src');
  await expect(page.locator('video')).toHaveJSProperty('readyState', 0);
- await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'backup', name: 'Backup' }, sources: [{ url: '/media/fixture.mp4', type: 'mp4' }], subtitles: [], attempts: [] } }));
- await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
- await chooseBackupServer(page);
+ await page.route('**/api/v1/playback', route => route.fulfill({ json: { provider: 'anikoto', server: { id: 'main', name: 'Main' }, sources: [{ url: '/media/fixture.mp4', type: 'mp4' }], subtitles: [], attempts: [] } }));
+ await page.getByRole('button', { name: /^Server/ }).click();
+ await page.getByRole('button', { name: 'Main', exact: true }).click();
  await expect.poll(() => page.locator('video').evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
  await page.locator('video').evaluate(video => { video.muted = true; return video.play(); });
  await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThan(0.2);
  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+for (const paused of [true, false]) test(`fatal HLS recovery preserves position and speed while ${paused ? 'paused' : 'playing'}`, async ({ page }) => {
+ await page.route('**/media/player-flower*', route => {
+  const name = new URL(route.request().url()).pathname.split('/').pop();
+  return route.fulfill({ body: readFileSync(`tests/fixtures/${name}`), contentType: name?.endsWith('.m3u8') ? 'application/vnd.apple.mpegurl' : 'video/mp4' });
+ });
+ await fixture(page, { hls: true });
+ await page.locator('video').evaluate(video => { video.pause(); video.currentTime = 2; video.playbackRate = 1.5; });
+ await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThanOrEqual(2);
+ if (!paused) await page.locator('video').evaluate(video => { video.muted = true; return video.play(); });
+ await page.route('**/api/v1/playback', route => route.fulfill({ json: {
+  provider: 'anikoto', server: { id: 'backup', name: 'Backup' },
+  sources: [{ url: '/media/fixture.mp4', type: 'mp4' }], subtitles: [], attempts: [],
+ } }));
+ await page.evaluate(async () => {
+  const moduleUrl = performance.getEntriesByType('resource').map(entry => entry.name).find(name => /hls.*\.js/.test(name) && name.includes('/deps/'));
+  if (!moduleUrl) throw new Error('HLS module was not loaded');
+  const { default: Hls } = await import(moduleUrl);
+  const trigger = Hls.prototype.trigger;
+  Hls.prototype.trigger = function(event: string, ...args: unknown[]) {
+   Hls.prototype.trigger = trigger;
+   trigger.call(this, Hls.Events.ERROR, { fatal: true, type: Hls.ErrorTypes.MEDIA_ERROR, details: Hls.ErrorDetails.BUFFER_APPEND_ERROR });
+   return trigger.call(this, event, ...args);
+  };
+  // Seeking makes the real HLS instance emit its next event.
+  document.querySelector('video')!.currentTime = 2.1;
+ });
+ await expect(page.locator('video')).toHaveAttribute('src', '/media/fixture.mp4');
+ await expect.poll(() => page.locator('video').evaluate(video => video.readyState)).toBeGreaterThanOrEqual(2);
+ await expect.poll(() => page.locator('video').evaluate(video => video.currentTime)).toBeGreaterThanOrEqual(2);
+ await expect(page.locator('video')).toHaveJSProperty('paused', paused);
+ await expect(page.locator('video')).toHaveJSProperty('playbackRate', 1.5);
 });
 
 test('HLS survives two temporary segment failures after playback starts', async ({ page }) => {
@@ -168,6 +212,28 @@ test('custom player plays real media, seeks, renders subtitles, skips and resume
  await expect.poll(()=>page.evaluate(()=>JSON.parse(localStorage.getItem('moewatch-library-v1')||'{}').progress?.[0]?.time||0)).toBeGreaterThan(2);
  await page.reload();await expect.poll(()=>page.locator('video').evaluate(v=>(v as HTMLVideoElement).currentTime)).toBeGreaterThan(2);
 });
+test('guest playback persists in the homepage Watching row after reload', async ({ page }) => {
+ await fixture(page);
+ await page.getByRole('slider', { name: 'Playback position' }).fill('2');
+ await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-library-v1') || '{}').statuses?.[154587])).toBe('CURRENT');
+ await page.goto('/');
+ const watching = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Watching', exact: true }) });
+ await expect(watching.locator('article')).toHaveCount(1);
+ await expect(watching.getByRole('progressbar')).toHaveAttribute('aria-valuenow', /^[1-9]\d*$/);
+});
+
+test('seeking back or replaying cancels the next episode countdown', async ({ page }) => {
+ await fixture(page);
+ for (const action of ['seek', 'play']) {
+  await page.locator('video').evaluate(video => video.dispatchEvent(new Event('ended')));
+  await expect(page.locator('.next-countdown')).toBeVisible();
+  if (action === 'seek') await page.getByRole('slider', { name: 'Playback position' }).fill('2');
+  else await page.locator('video').evaluate(async video => { video.muted = true; await video.play(); });
+  await expect(page.locator('.next-countdown')).toHaveCount(0);
+  await page.locator('video').evaluate(video => video.pause());
+ }
+});
+
 test('autonext countdown can cancel, respects availability gaps and excludes local files',async({page})=>{
  await fixture(page);
  await page.locator('video').evaluate(v=>v.dispatchEvent(new Event('ended')));
@@ -239,13 +305,29 @@ test('subtitle menu toggles captions, switches audio and dismisses outside',asyn
  await dubRequest;
  await expect(menu.getByRole('button', { name: /^Audio/ })).toContainText('Dubbed');
  const subRequest=page.waitForRequest(r=>r.url().endsWith('/playback')&&r.postDataJSON().audio==='sub');
- await choosePlayerAudio(page, 'Subtitled');
+ await choosePlayerAudio(page, 'Subbed');
  await subRequest;
  await page.locator('.cinema-header h1').click();
  await expect(menu).toHaveCount(0);
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
  await page.keyboard.press('Escape');
  await expect(menu).toHaveCount(0);
+});
+
+for (const preferred of ['sub', 'dub'] as const) test(`falls back from ${preferred} and disables it in the CC menu without changing preferences`, async ({ page }) => {
+ const other = preferred === 'sub' ? 'dub' : 'sub';
+ const requests: string[] = [];
+ await page.addInitScript(audio => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ audio })), preferred);
+ page.on('request', request => { if (request.url().endsWith('/api/v1/playback')) requests.push(request.postDataJSON().audio); });
+ await fixture(page, { [preferred]: false });
+ await expect.poll(() => requests).toEqual([other]);
+ await page.getByRole('button', { name: 'Subtitles', exact: true }).click();
+ const menu = page.getByRole('region', { name: 'Subtitle settings' });
+ await expect(menu.getByRole('button', { name: /^Audio/ })).toContainText(other === 'sub' ? 'Subbed' : 'Dubbed');
+ await menu.getByRole('button', { name: /^Audio/ }).click();
+ await expect(menu.getByRole('button', { name: preferred === 'sub' ? 'Subbed' : 'Dubbed', exact: true })).toBeDisabled();
+ await expect(menu.getByRole('button', { name: other === 'sub' ? 'Subbed' : 'Dubbed', exact: true })).toBeEnabled();
+ expect(await page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-settings-v1') || '{}').audio)).toBe(preferred);
 });
 
 test('missing captions and unavailable dub are disabled',async({page})=>{
@@ -255,7 +337,7 @@ test('missing captions and unavailable dub are disabled',async({page})=>{
  await expect(menu.getByRole('switch', { name: 'Subtitles', exact: true })).toBeDisabled();
  await menu.getByRole('button', { name: /^Audio/ }).click();
  await expect(menu.getByRole('button', { name: 'Dubbed', exact: true })).toBeDisabled();
- await expect(menu.getByRole('button', { name: 'Subtitled', exact: true })).toBeEnabled();
+ await expect(menu.getByRole('button', { name: 'Subbed', exact: true })).toBeEnabled();
  await page.screenshot({path:'artifacts/player/subtitle-menu-desktop.png'});
  await page.setViewportSize({width:390,height:844});
  await page.screenshot({path:'artifacts/player/subtitle-menu-mobile.png'});
@@ -370,10 +452,10 @@ test('subtitle and audio choices persist across episodes and reloads', async ({p
  await expect(page.getByRole('switch', { name: 'Subtitles', exact: true })).toHaveAttribute('aria-checked', 'true');
  await expect(page.locator('.subtitle-overlay')).toHaveText('A journey begins.');
  await page.getByRole('switch', { name: 'Subtitles', exact: true }).click();
- await choosePlayerAudio(page, 'Subtitled');
+ await choosePlayerAudio(page, 'Subbed');
  await page.reload();
  await page.getByRole('button',{name:'Subtitles',exact:true}).click();
- await expect(page.getByRole('button', { name: /^Audio/ })).toContainText('Subtitled');
+ await expect(page.getByRole('button', { name: /^Audio/ })).toContainText('Subbed');
  await expect(page.getByRole('switch', { name: 'Subtitles', exact: true })).toHaveAttribute('aria-checked', 'false');
  await expect(page.locator('.subtitle-overlay')).toBeEmpty();
 });
@@ -402,7 +484,7 @@ test('volume and mute persist across episodes and sessions', async ({page, brows
  } finally { await context.close(); }
 });
 
-test('source search shows only a spinner, then the mascot when no source exists', async ({ page }) => {
+test('source search shows only a spinner, then the mascot when resolution fails', async ({ page }) => {
  let finishAvailability!: () => void;
  const pending = new Promise<void>(resolve => { finishAvailability = resolve; });
  await page.route('**/api/v1/**', async route => {
@@ -412,6 +494,7 @@ test('source search shows only a spinner, then the mascot when no source exists'
    return route.fulfill({ json: { animeId: 154587, providers: [] } });
   }
   if (path.endsWith('/anime/154587')) return route.fulfill({ json: { anime: curated[0] } });
+  if (path.endsWith('/playback')) return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'No source' } } });
   return route.fulfill({ json: { user: null, configured: false, providers: [] } });
  });
  await page.goto('/watch/154587/1', { waitUntil: 'domcontentloaded' });
@@ -419,7 +502,7 @@ test('source search shows only a spinner, then the mascot when no source exists'
  await expect(page.locator('.buffer-spinner')).toBeVisible();
  await expect(page.locator('.player-empty')).toHaveCount(0);
  finishAvailability();
- await expect(page.locator('.player-empty')).toHaveText('no source could be found...');
+ await expect(page.locator('.player-empty')).toHaveText('No playable source found. Try another server.');
  await expect(page.locator('.source-mascot')).toBeVisible();
  await expect(page.locator('.buffer-spinner')).toHaveCount(0);
 });
@@ -453,9 +536,11 @@ test('scrubbing shows a frame and timestamp without moving playback on hover', a
 test('playback errors use one mascot message and clear when switching servers', async ({ page }) => {
  await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto' })));
  await fixture(page);
+ await page.route('**/api/v1/playback', route => route.request().postDataJSON().excluded?.length
+  ? route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Exhausted' } } }) : route.fallback());
  await page.locator('video').dispatchEvent('error');
  await expect(page.locator('.player-empty[role="alert"] .source-mascot')).toBeVisible();
- await expect(page.locator('.player-empty .source-status')).toHaveText('This source cannot be played. Try another server.');
+ await expect(page.locator('.player-empty .source-status')).toHaveText('No playable source found. Try another server.');
  await expect(page.locator('.watch-content > .notice, .cinema-note')).toHaveCount(0);
  await expect(page.getByLabel('Choose a local video')).toBeHidden();
  await page.getByRole('button', { name: 'Playback settings', exact: true }).click();
@@ -467,6 +552,8 @@ test('playback errors use one mascot message and clear when switching servers', 
 test('play button failures use the mascot instead of a control banner', async ({ page }) => {
  await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ provider: 'anikoto' })));
  await fixture(page);
+ await page.route('**/api/v1/playback', route => route.request().postDataJSON().excluded?.length
+  ? route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Exhausted' } } }) : route.fallback());
  await page.locator('video').evaluate(v => { v.play = () => Promise.reject(new Error('Unsupported source')); });
  await page.getByRole('button', { name: 'Play', exact: true }).click();
  await expect(page.locator('.player-empty[role="alert"] .source-mascot')).toBeVisible();
@@ -530,13 +617,10 @@ test('subtitle and fullscreen failures leave playback usable', async ({ page }) 
  await expect(page.locator('.player-empty')).toHaveCount(0);
 });
 
-test('failed availability checks can be retried from the mascot', async ({ page }) => {
+test('failed availability checks do not block resolved playback', async ({ page }) => {
  await fixture(page);
- await page.route('**/api/v1/anime/*/availability', route => route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } }));
+ await page.route('**/api/v1/anime/*/availability*', route => route.fulfill({ status: 503, json: { error: { message: 'Unavailable' } } }));
  await page.reload();
- await expect(page.getByRole('alert')).toContainText('Sources could not be checked.');
- await page.unroute('**/api/v1/anime/*/availability');
- await page.getByRole('button', { name: 'Retry source check', exact: true }).click();
  await expect.poll(() => page.locator('video').evaluate(v => (v as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
  await expect(page.locator('.player-empty')).toHaveCount(0);
 });
@@ -743,7 +827,7 @@ test.describe('watchparty landscape mobile', () => {
   expect(await page.locator('.view-controls').evaluate(node => node.getBoundingClientRect().right <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'artifacts/watchparty/landscape-mobile.png' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect.poll(() => page.locator('.watch-content').evaluate(node => ({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight) }))).toEqual({ width: 844, height: 390 });
+  await expect.poll(() => page.locator('.watch-content').evaluate(node => ({ width: Math.round(node.clientWidth), height: Math.round(node.clientHeight) }))).toEqual({ width: 390, height: 844 });
   const root = await page.locator('.watch-content').boundingBox();
   expect(Math.round(root!.width)).toBe(390);
   expect(Math.round(root!.height)).toBe(844);
@@ -894,7 +978,7 @@ test('next preview uses keyboard instantly and touch does not synthesize a revea
 
 test.describe('mobile player scroll lock', () => {
  test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
- test('player has no page scrollbar, blocks page swipes and unlocks after Back', async ({ page }) => {
+ test('player has no page scrollbar, preserves native touch gestures and unlocks after Back', async ({ page }) => {
   await fixture(page, { waitForMedia: false });
   await expect(page.getByRole('scrollbar', { name: 'Page scroll' })).toHaveCount(0);
   await expect(page.locator('body')).toHaveCSS('position', 'fixed');
@@ -903,7 +987,7 @@ test.describe('mobile player scroll lock', () => {
    root.dispatchEvent(event);
    return event.defaultPrevented;
   });
-  expect(prevented).toBe(true);
+  expect(prevented).toBe(false);
   await page.getByRole('button', { name: 'Playback settings', exact: true }).tap();
   const panelPrevented = await page.locator('.cinema-panel').evaluate(root => {
    const event = new Event('touchmove', { bubbles: true, cancelable: true });
@@ -1151,7 +1235,7 @@ test('compact menus reuse provider logos and captions retain only an accent colo
  await expect(options.getByRole('button', { name: 'Automatic', exact: true })).toHaveAttribute('aria-pressed', 'true');
  const koto = options.getByRole('button', { name: 'KotoPlay / AniKoto', exact: true });
  await expect(koto.locator('img')).toHaveAttribute('src', '/providers/anikoto.png');
- await expect(options.locator('.player-menu-option img')).toHaveCount(6);
+ await expect(options.locator('.player-menu-option img')).toHaveCount(providerIds.length);
  await expect(menu).toHaveCSS('opacity', '1');
  const accessibility = await new AxeBuilder({ page }).include('.cinema-panel').analyze();
  expect(accessibility.violations.filter(v => ['serious', 'critical'].includes(v.impact || ''))).toEqual([]);
@@ -1160,4 +1244,87 @@ test('compact menus reuse provider logos and captions retain only an accent colo
  await expect(menu.getByRole('button', { name: /^Provider/ })).toBeFocused();
  await page.keyboard.press('Escape');
  await expect(settings).toBeFocused();
+});
+
+ test.describe('portrait touch playback', () => {
+ test.use({ hasTouch: true, isMobile: true, viewport: { width: 320, height: 667 } });
+ test('upright player and all primary controls fit before and after rotation', async ({ page }) => {
+  await fixture(page, { waitForMedia: false });
+  for (const size of [{ width: 320, height: 667 }, { width: 844, height: 390 }]) {
+   await page.setViewportSize(size);
+   await expect(page.locator('.watch-content')).toHaveCSS('transform', 'none');
+   for (const label of ['Play', 'Next episode', 'Subtitles', 'Playback settings', 'Fullscreen']) {
+    const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(size.width);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(size.height);
+   }
+   await page.getByRole('button', { name: 'Playback settings', exact: true }).tap();
+   await expect(page.locator('.cinema-panel')).toBeVisible();
+   await page.getByRole('button', { name: 'Playback settings', exact: true }).tap();
+  }
+ });
+});
+
+test.describe('touch fullscreen orientation', () => {
+ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+ for (const rejected of [false, true]) test('landscape lock ' + (rejected ? 'rejection preserves fullscreen' : 'is requested after fullscreen'), async ({ page }) => {
+  await fixture(page, { waitForMedia: false });
+  await expect(page.locator('video')).toBeAttached();
+  await page.evaluate(reject => {
+   const root = document.querySelector('.watch-content');
+   if (!(root instanceof HTMLElement)) throw new Error('Player missing');
+   Object.defineProperty(document, 'fullscreenEnabled', { configurable: true, value: true });
+   root.requestFullscreen = async () => {
+    Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: root });
+    document.dispatchEvent(new Event('fullscreenchange'));
+   };
+   Object.defineProperty(screen.orientation, 'lock', { configurable: true, value: async (mode: string) => {
+    document.documentElement.dataset.lock = mode;
+    if (document.fullscreenElement !== root) throw new Error('Lock preceded fullscreen');
+    if (reject) throw new Error('Unsupported');
+   } });
+  }, rejected);
+  await page.getByRole('button', { name: 'Fullscreen', exact: true }).tap();
+  await expect(page.locator('html')).toHaveAttribute('data-lock', 'landscape');
+  await expect(page.getByRole('button', { name: 'Exit fullscreen', exact: true })).toBeVisible();
+  await expect(page.getByText('Fullscreen is unavailable in this browser.')).toHaveCount(0);
+ });
+});
+
+test.describe('Safari picture-in-picture compatibility', () => {
+ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+ for (const rejected of [false, true]) test('Safari presentation API ' + (rejected ? 'handles rejection' : 'toggles and follows dismissal'), async ({ page }) => {
+  await page.addInitScript(reject => {
+   let mode = 'inline';
+   Object.defineProperty(document, 'pictureInPictureEnabled', { configurable: true, value: false });
+   Object.defineProperties(HTMLVideoElement.prototype, {
+    webkitPresentationMode: { configurable: true, get: () => mode },
+    webkitSupportsPresentationMode: { configurable: true, value: () => true },
+    webkitSetPresentationMode: { configurable: true, value: function(this: HTMLVideoElement, value: string) {
+     if (reject) throw new Error('Unavailable');
+     mode = value;
+     this.dispatchEvent(new Event('webkitpresentationmodechanged'));
+    } },
+   });
+  }, rejected);
+  await fixture(page);
+  const button = page.getByRole('button', { name: 'Picture-in-picture', exact: true });
+  await button.tap();
+  if (rejected) {
+   await expect(page.getByRole('status').filter({ hasText: 'Picture-in-picture is unavailable' })).toBeVisible();
+   await expect(button).toHaveAttribute('aria-pressed', 'false');
+  } else {
+   const exit = page.getByRole('button', { name: 'Exit picture-in-picture', exact: true });
+   await expect(exit).toHaveAttribute('aria-pressed', 'true');
+   await exit.tap();
+   await expect(button).toHaveAttribute('aria-pressed', 'false');
+   await button.tap();
+   await page.locator('video').evaluate(video => {
+    if ('webkitSetPresentationMode' in video && typeof video.webkitSetPresentationMode === 'function') video.webkitSetPresentationMode('inline');
+   });
+   await expect(button).toHaveAttribute('aria-pressed', 'false');
+  }
+ });
 });

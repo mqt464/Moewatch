@@ -35,7 +35,7 @@ p { line-height: 1.65; }
 ::selection { background: var(--pink); color: #000; }
 :is(button, a, input, select, video, [tabindex]):focus-visible { outline: 2px solid var(--pink); outline-offset: 4px; }
 main[tabindex="-1"]:focus { outline: none; }
-.content-wrap { width: calc(100% - var(--gutter) * 2); max-width: 1560px; margin-inline: auto; }
+.content-wrap { width: calc(100% - max(var(--gutter), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px)) * 2); max-width: 1560px; margin-inline: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
 .skip-link { position: fixed; top: 8px; left: 16px; z-index: 100; padding: 12px; background: var(--pink); color: #000; transform: translateY(-150%); }
 .skip-link:focus { transform: none; }
@@ -97,7 +97,7 @@ html.no-view-transitions .page-scene { animation: page-enter 160ms var(--ease-ou
 @media (hover: hover) and (pointer: fine) {
 .profile-button:hover{ border-color: var(--pink); background: #30232b; }}
 .profile-button > img, .profile-small-avatar > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.profile-menu { position: absolute; top: calc(100% + 12px); right: 0; width: 236px; max-width: calc(100vw - 44px); padding: 6px; border: 1px solid #393038; border-radius: 9px; background: #141114; box-shadow: 0 12px 40px #0008; }
+.profile-menu { position: absolute; top: calc(100% + 12px); right: 0; width: 236px; max-width: calc(100vw - 44px); max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 6px; border: 1px solid #393038; border-radius: 9px; background: #141114; box-shadow: 0 12px 40px #0008; }
 .profile-menu-heading { display: flex; align-items: center; gap: 10px; padding: 12px 10px 15px; }
 .profile-small-avatar { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #2b2229; color: #cbbdc5; }
 .profile-menu-heading strong { display: block; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }

@@ -5,5 +5,7 @@ import { miruro } from './miruro';
 import { anipm } from './anipm';
 import { gotaku } from './gotaku';
 import { mkissa } from './mkissa';
+import { anizone } from './anizone';
+import { kickassanime } from './kickassanime';
 
-export const providers: AnimeProvider[] = [anikoto, reanime, gotaku, miruro, mkissa, anipm];
+export const providers: AnimeProvider[] = [anikoto, reanime, gotaku, miruro, mkissa, anipm, anizone, kickassanime];

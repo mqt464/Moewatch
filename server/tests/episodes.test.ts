@@ -18,18 +18,21 @@ function fixture(calls: string[]) {
     return Response.json({ data: [{ mal_id: 1, title: 'MAL first' }, { mal_id: 2, title: 'MAL second' }], pagination: { has_next_page: false } });
   }) as typeof fetch;
 }
-test('episode wrapper fills individual fields without replacing catalogue or primary values, and caches', async () => {
+test('episode wrapper fills individual fields preserving catalogue and titles with Kitsu image priority, and caches', async () => {
   const calls: string[] = []; const enrich = createEpisodeMetadata(fixture(calls));
   const original = anime(); const result = await enrich(original, signal());
   assert.equal(result.title, original.title); assert.equal(result.episodes, 2);
-  assert.deepEqual(result.episodeArtwork?.map(e => [e.number, e.title, e.thumbnail]), [[1, 'Original title', 'https://example.com/1.jpg'], [2, 'MAL second', 'https://example.com/k2.jpg']]);
+  assert.deepEqual(result.episodeArtwork?.map(e => [e.number, e.title, e.thumbnail]), [[1, 'Original title', 'https://example.com/k1.jpg'], [2, 'MAL second', 'https://example.com/k2.jpg']]);
   assert.equal(result.episodeArtwork?.[1].titleSource, 'jikan'); assert.equal(result.episodeArtwork?.[1].thumbnailSource, 'kitsu');
   assert.equal(original.episodeArtwork?.length, 1);
   await enrich(original, signal()); assert.equal(calls.length, 3);
 });
-test('complete primary episode data makes no secondary requests', async () => {
+test('complete AniList data still checks Kitsu for preferred images', async () => {
   const calls: string[] = []; const original = { ...anime(), episodes: 1 };
-  assert.equal(await createEpisodeMetadata(fixture(calls))(original, signal()), original); assert.equal(calls.length, 0);
+  const result = await createEpisodeMetadata(fixture(calls))(original, signal());
+  assert.equal(result.episodeArtwork?.[0].thumbnail, 'https://example.com/k1.jpg');
+  assert.equal(result.episodeArtwork?.[0].thumbnailSource, 'kitsu');
+  assert.equal(calls.length, 2);
 });
 test('wrong identity mappings are rejected but canonical MAL ID remains usable', async () => {
   const calls: string[] = []; const base = fixture(calls);

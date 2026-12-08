@@ -14,7 +14,7 @@ test('missing, malformed and invalid preferences recover to defaults', () => {
 });
 
 test('supported preferences survive serialization without extra properties', () => {
-  const preferences = { ...defaultPreferences, showYears: true, reduceMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true, providerFallback: false };
+  const preferences = { ...defaultPreferences, showYears: true, reduceMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true };
   assert.deepEqual(readPreferences(JSON.stringify({ ...preferences, unknown: 'ignored' })), preferences);
 });
 
@@ -22,7 +22,7 @@ test('provider settings migrate and reject unknown values', () => {
   assert.deepEqual(readPreferences('{"provider":"unknown","audio":"fr","providerFallback":1}'), defaultPreferences);
   assert.equal(readPreferences('{"provider":"anikoto","audio":"dub","providerFallback":false}').provider, 'anikoto');
   assert.equal(readPreferences('{"audio":"dub"}').audio, 'dub');
-  assert.equal(readPreferences('{"providerFallback":false}').providerFallback, false);
+  assert.deepEqual(readPreferences('{"providerFallback":false}'), defaultPreferences);
   assert.deepEqual(readPreferences('{"volume":35,"playbackSpeed":"1.5","loop":true}'), defaultPreferences);
 });
 
@@ -56,7 +56,7 @@ test('download quality defaults to 720p and accepts only supported resolutions',
 
 test('provider priority preserves order and repairs stale or duplicate entries', () => {
   const result = readPreferences(JSON.stringify({ providerOrder: ['miruro', 'unknown', 'miruro', 'anikoto'] }));
-  assert.deepEqual(result.providerOrder, ['miruro', 'anikoto', 'reanime', 'anipm', 'gotaku', 'mkissa']);
+  assert.deepEqual(result.providerOrder, ['miruro', 'anikoto', 'reanime', 'anipm', 'gotaku', 'mkissa', 'anizone', 'kickassanime']);
   assert.deepEqual(readPreferences('{"providerOrder":"miruro"}').providerOrder, defaultPreferences.providerOrder);
 });
 

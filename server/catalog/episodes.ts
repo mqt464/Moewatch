@@ -15,7 +15,6 @@ export function createEpisodeMetadata(request: typeof fetch = fetch) {
   return async (anime: Anime, parent: AbortSignal): Promise<Anime> => {
     const count = positive(anime.episodes) ? Math.min(anime.episodes, 10000) : 0;
     const primary = anime.episodeArtwork ?? [];
-    if (count && Array.from({ length: count }, (_, i) => primary.find(e => e.number === i + 1)).every(e => e?.title && e.thumbnail)) return anime;
     const key = String(anime.id);
     let fallback = cache.get(key);
     if (!fallback) {
@@ -44,10 +43,9 @@ export function createEpisodeMetadata(request: typeof fetch = fetch) {
       const malId = anime.malId || mapping.mal_id;
       const limit = count || 100;
       const missingTitles = !count || Array.from({ length: count }, (_, i) => primary.find(e => e.number === i + 1)).some(e => !e?.title);
-      const missingImages = !count || Array.from({ length: count }, (_, i) => primary.find(e => e.number === i + 1)).some(e => !e?.thumbnail);
       await Promise.allSettled([
         (async () => {
-          if (!missingImages || !positive(mapping.kitsu_id)) return;
+          if (!positive(mapping.kitsu_id)) return;
           for (let offset = 0; offset < limit; offset += 20) {
             const result = await json(`https://kitsu.io/api/edge/episodes?filter[media_id]=${mapping.kitsu_id}&page[limit]=20&page[offset]=${offset}&sort=number`);
             if (!Array.isArray(result.data)) throw new Error('Invalid Kitsu episodes');
@@ -77,9 +75,9 @@ export function createEpisodeMetadata(request: typeof fetch = fetch) {
     const merged = new Map(fallback.map(e => [e.number, { ...e }]));
     for (const e of primary) {
       const secondary = merged.get(e.number);
-      merged.set(e.number, { ...secondary, ...e, title: e.title || secondary?.title || '', thumbnail: e.thumbnail || secondary?.thumbnail || '',
+      merged.set(e.number, { ...secondary, ...e, title: e.title || secondary?.title || '', thumbnail: secondary?.thumbnail || e.thumbnail || '',
         titleSource: e.title ? e.titleSource || 'anilist' : secondary?.titleSource,
-        thumbnailSource: e.thumbnail ? e.thumbnailSource || 'anilist' : secondary?.thumbnailSource });
+        thumbnailSource: secondary?.thumbnail ? secondary.thumbnailSource : e.thumbnail ? e.thumbnailSource || 'anilist' : undefined });
     }
     return { ...anime, episodeArtwork: [...merged.values()].sort((a, b) => a.number - b.number) };
   };

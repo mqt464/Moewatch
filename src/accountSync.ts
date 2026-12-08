@@ -26,8 +26,8 @@ export function mergeRemote(state: AccountLibrary, entries: AccountEntry[]): Acc
   const statuses: Record<string, AccountStatus> = Object.fromEntries(entries.map(e => [e.mediaId, e.status]));
   for (const entry of entries) {
     const local = state.library.progress.find(p => p.anime.id === entry.mediaId);
-    if (local && completed(local) === entry.progress) progress.push(local);
-    else if (entry.progress > 0) {
+    if (local && (completed(local) === entry.progress || state.library.historyClearedAt && local.updated > state.library.historyClearedAt && entry.updatedAt * 1000 <= state.library.historyClearedAt)) progress.push(local);
+    else if (entry.progress > 0 && (!state.library.historyClearedAt || entry.updatedAt * 1000 > state.library.historyClearedAt)) {
       const finished = entry.anime.episodes !== null && entry.progress >= entry.anime.episodes;
       progress.push({ anime: entry.anime, episode: finished ? entry.progress : entry.progress + 1, time: finished ? 1 : 0, duration: 1, updated: entry.updatedAt * 1000 });
     }
@@ -41,7 +41,7 @@ export function mergeRemote(state: AccountLibrary, entries: AccountEntry[]): Acc
     const local = state.library.progress.find(p => p.anime.id === pending.mediaId);
     if (local) { const index = progress.findIndex(p => p.anime.id === pending.mediaId); if (index >= 0) progress.splice(index, 1); progress.push(local); }
   }
-  return { ...state, entries, library: { saved, statuses, progress: progress.sort((a, b) => b.updated - a.updated) } };
+  return { ...state, entries, library: { ...state.library, saved, statuses, progress: progress.sort((a, b) => b.updated - a.updated) } };
 }
 
 export function setEntryStatus(state: AccountLibrary, anime: Anime, status: AccountStatus | null): AccountLibrary {

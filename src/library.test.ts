@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { emptyLibrary, readLibrary, toggleSaved, recordProgress, episodeNumber } from './library';
+import { emptyLibrary, readLibrary, toggleSaved, recordProgress, episodeNumber, libraryStatus, setLibraryStatus } from './library';
 import type { Anime } from './catalog';
 import { curated } from './catalog';
 
@@ -28,4 +28,18 @@ test('episode route stays within known bounds', () => {
   assert.equal(episodeNumber('no', null), 1);
   assert.equal(episodeNumber('9', null), 9);
   assert.equal(episodeNumber('999999999999', null), 1);
+});
+
+test('watching adds guest titles and moves planning titles into watching only after playback', () => {
+  const progress = { anime, episode: 1, time: 10, duration: 100, updated: 1 };
+  assert.equal(libraryStatus(recordProgress(emptyLibrary, { ...progress, time: 0 }), anime), null);
+  const watching = recordProgress(emptyLibrary, progress);
+  assert.equal(libraryStatus(watching, anime), 'CURRENT');
+  assert.equal(libraryStatus(recordProgress(toggleSaved(emptyLibrary, anime), progress), anime), 'CURRENT');
+  assert.equal(recordProgress(watching, progress).saved.length, 1);
+  for (const status of ['COMPLETED', 'REPEATING'] as const) {
+    assert.equal(libraryStatus(recordProgress(setLibraryStatus(watching, anime, status), progress), anime), status);
+  }
+  const finished = recordProgress(watching, { ...progress, anime: { ...anime, episodes: 12 }, episode: 12, time: 96 });
+  assert.equal(libraryStatus(finished, anime), 'COMPLETED');
 });

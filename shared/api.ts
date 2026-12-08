@@ -1,4 +1,4 @@
-export const providerIds = ['reanime', 'anikoto', 'miruro', 'anipm', 'gotaku', 'mkissa'] as const;
+export const providerIds = ['reanime', 'anikoto', 'miruro', 'anipm', 'gotaku', 'mkissa', 'anizone', 'kickassanime'] as const;
 export type ProviderId = typeof providerIds[number];
 export type AudioPreference = 'sub' | 'dub';
 export type ProviderPreference = ProviderId | 'auto';
@@ -16,7 +16,8 @@ export type ProviderAvailability = { provider: ProviderId; status: 'available' |
 export type AvailabilityResponse = { animeId: number; providers: ProviderAvailability[] };
 export type EpisodesResponse = { animeId: number; provider: ProviderId; episodes: ProviderEpisode[] };
 export type ServersResponse = { provider: ProviderId; episodeId: string; servers: ProviderServer[] };
-export type PlaybackRequest = { animeId: number; episode: number; provider?: ProviderPreference; providerOrder?: ProviderId[]; serverId?: string; audio?: AudioPreference; fallback?: boolean };
+// fallback is accepted for older clients but has no effect on selection.
+export type PlaybackRequest = { animeId: number; episode: number; provider?: ProviderPreference; providerOrder?: ProviderId[]; serverId?: string; audio?: AudioPreference; fallback?: boolean; excluded?: string[] };
 export type PlaybackAttempt = { provider: ProviderId; server?: string; code: ApiErrorCode; message: string };
 export type PlaybackSource = { url: string; type: 'hls' | 'mp4' | 'webm'; quality?: string };
 export type SubtitleTrack = { url: string; language: string; label: string; format: 'vtt' | 'srt' | 'ass' };

@@ -29,7 +29,7 @@ Import components from `./controls`. `SettingRow` binds its label and optional d
 
 Use regular children for actions and read-only values. Controls retain native keyboard behavior and disabled states. The fixture in `tests/fixtures/settings-controls.html` exercises the reusable controls.
 
-Add a preference's default and validation in `src/preferences.ts`, expose it with `usePreferences().update`, and wire it to its consumer. Preferences persist separately from library data, synchronize across tabs, and report storage failures. Existing preferences remain stored when their controls are removed. Provider selection and fallback remain automatic for new profiles; volume and speed belong in the player.
+Add a preference's default and validation in `src/preferences.ts`, expose it with `usePreferences().update`, and wire it to its consumer. Preferences persist separately from library data, synchronize across tabs, and report storage failures. Existing preferences remain stored when their controls are removed. Provider selection defaults to Auto for new profiles; volume and speed belong in the player.
 
 
 Buttons use icons with text, pink for primary actions, and muted red for destructive actions. Reuse the existing controls. Keep new elements aligned with the settings typography, spacing, and colors.

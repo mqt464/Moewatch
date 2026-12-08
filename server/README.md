@@ -57,7 +57,7 @@ All JSON routes start with `/api/v1`:
 | GET | `/anime/:anilistId/episodes/:number/servers?provider=&audio=` | Servers for a canonical regular episode number. |
 | POST | `/playback` | Browser-ready sources, tracks, provider/server identity, expiry and failed attempts. |
 | GET | `/downloads` | Series downloads, episode progress, host folder and storage categories. |
-| POST | `/downloads` | Queue all available regular episodes for an anime. Accepts `animeId`, `audio`, `provider`, `fallback`, and `quality` of 480, 720 or 1080. Returns 202. |
+| POST | `/downloads` | Queue all available regular episodes for an anime. Accepts `animeId`, `audio`, `provider`, `providerOrder`, and `quality` of 480, 720 or 1080. Returns 202. |
 | DELETE | `/downloads/:id` | Cancel a series download and remove its files. |
 | PUT | `/downloads/location` | Set the host folder using an absolute `location` path. Existing downloads retain their paths. |
 | POST | `/downloads/pick-folder` | Windows folder picker, available only to a loopback client. |
@@ -71,19 +71,19 @@ Playback body:
   "episode": 1,
   "provider": "auto",
   "audio": "sub",
-  "fallback": true
+  "providerOrder": ["anikoto", "reanime", "miruro", "anipm", "gotaku", "mkissa"]
 }
 ```
 
 `provider` can be `auto`, `anikoto`, `reanime`, `gotaku`, `miruro`, `mkissa` or `anipm`; `audio` is `sub` or `dub`. Optional `serverId` is an opaque ID returned by the servers route. Provider configuration is reported in `/providers` and the playback settings.
 
-Responses follow `shared/api.ts`. Errors contain `{ error: { code, message, provider? }, attempts? }`. Ambiguous title matches stay unresolved. An unavailable provider does not discard other providers' availability. Explicit provider episode/server lookups do not silently switch providers. Playback fallback prioritizes the requested server, then other compatible servers, then providers. Disabling fallback confines selection to the chosen provider/server; automatic mode uses the first configured provider.
+Responses follow `shared/api.ts`. Errors contain `{ error: { code, message, provider? }, attempts? }`. Ambiguous title matches stay unresolved. An unavailable provider does not discard other providers' availability. Explicit provider episode/server lookups do not silently switch providers. Auto playback tries configured providers in saved priority order and compatible servers within each provider. Manual provider selection stays within that provider. Manual server selection is exact and never switches servers or providers. The legacy fallback flag is ignored. Player recovery excludes servers that already failed without changing audio. Availability checks can request one provider with `?provider=ID` and update menus independently of playback.
 
 `GET` and `HEAD /media/:token` are transport routes outside the versioned JSON namespace. Tokens are opaque, server-issued, reusable and expire within two hours or earlier upstream expiry. Clients cannot supply arbitrary proxy URLs. Expired streams can be resolved again with `POST /playback`.
 
-Downloads snapshot audio, preferred quality, provider and fallback at queue time. They never fall back to another language. HLS downloads retain one video variant plus its selected audio, keys, initialization segments and subtitle renditions. Playlists reference local files only. Live playlists and unsupported DRM formats fail with an episode error. Direct MP4/WebM sources use the same queue.
+Downloads snapshot audio, preferred quality, provider and provider priority at queue time. Manual provider downloads stay within that provider; Auto can use all configured providers. They never fall back to another language. HLS downloads retain one video variant plus its selected audio, keys, initialization segments and subtitle renditions. Playlists reference local files only. Live playlists and unsupported DRM formats fail with an episode error. Direct MP4/WebM sources use the same queue.
 
-The worker downloads up to four media assets concurrently through bounded HTTP(S) keep-alive pools. Pool keys include the validated DNS address so a changed pin cannot reuse an old connection. Temporary network failures and HTTP 408, 429, 500, 502, 503 and 504 responses get up to three attempts with 250ms and 500ms delays. Only the failed asset restarts; other completed segments remain. If retries fail, provider fallback restarts the episode with the new source. Cancellation settles all active transfers before deleting partial files.
+The worker downloads up to four media assets concurrently through bounded HTTP(S) keep-alive pools. Pool keys include the validated DNS address so a changed pin cannot reuse an old connection. Temporary network failures and HTTP 408, 429, 500, 502, 503 and 504 responses get up to three attempts with 250ms and 500ms delays. Only the failed asset restarts; other completed segments remain. If retries fail, source recovery restarts the episode within the selected provider mode. Cancellation settles all active transfers before deleting partial files.
 
 At 80% episode progress, the worker resolves the next queued episode's source. Prefetch failures do not affect the current download. Sources older than one minute or within 30 seconds of expiry are resolved again before use. Speed uses a five-second moving window. Remaining time uses playlist duration and bandwidth, observed segment sizes per rendition, or direct-file content length, plus completed episode sizes to estimate the rest of the series. These remain estimates when providers omit lengths or episodes differ in size.
 
@@ -96,7 +96,7 @@ Desktop shared access is off by default. The host-only `/api/v1/shared-access` r
 - `catalog/anilist.ts`: server-side metadata fetch, normalization and five-minute bounded cache. Playback identity can use curated or previously fetched metadata without implying fresh catalog results.
 - `providers/`: site-specific search, matching, episode/server lookup and resolution. Match/episode caches last one minute; server lists last 30 seconds. Failures are not cached.
 - `extractors/`: host-specific decoding. Remote page JavaScript is never executed. FlixCloud's small WebAssembly key mixer runs without host imports in a worker with a one-second deadline, bounded heap and a two-page memory maximum.
-- `app.ts`: validation, cancellation, canonical selection and bounded fallback. Playback has a 25-second overall deadline and per-provider/per-operation deadlines.
+- `app.ts`: validation, cancellation, canonical selection and bounded fallback. Playback allows 10 seconds per provider plus 15 seconds for metadata and overhead; it retains per-operation deadlines.
 - `infrastructure/media.ts`: validated, DNS-pinned public HTTP(S) requests, redirect checks, server-only request headers, Range/HEAD support and HLS rewriting for segments, nested playlists, keys, maps and subtitle playlists. Sensitive headers are stripped on cross-host redirects/assets.
 
 The media proxy bounds tokens to 16,384 entries, playlists to 2 MiB and 8,192 references, and individual media transfers to 2 GiB. DNS validation is cached for 30 seconds and connections use the validated address. Signed sources are resolved on demand, not stored in the user library. Tokens disappear on restart.
@@ -140,15 +140,15 @@ PUT and DELETE require `X-Moewatch-Account` matching authenticated user ID, prev
 Direct OAuth follows [AniList authorization code documentation](https://docs.anilist.co/guide/auth/authorization-code); the shared relay follows [AniList implicit grant documentation](https://docs.anilist.co/guide/auth/implicit).
 
 ## Episode metadata fallbacks
-Catalogue/search and canonical anime identity stay on AniList. Only the series detail response passes through `server/catalog/episodes.ts`. It fills missing fields in `episodeArtwork`: AniList first; Jikan/MyAnimeList then Kitsu for titles; Kitsu for missing thumbnails. Ani.zip supplies exact cross-service IDs only. No fuzzy matching or Ani.zip/TVDB episode image assumptions are used.
+Catalogue/search and canonical anime identity stay on AniList. Only the series detail response passes through `server/catalog/episodes.ts`. It fills missing fields in `episodeArtwork`: AniList first, then Jikan/MyAnimeList and Kitsu for titles; Kitsu first, then AniList for thumbnails. Ani.zip supplies exact cross-service IDs only. No fuzzy matching or Ani.zip/TVDB episode image assumptions are used.
 
 Fallback fields include their source. Titles without an image remain usable. Existing AniList titles and images are never overwritten. Specials and episodes beyond the canonical count are excluded. Secondary outages fail open; the total secondary lookup budget is five seconds. Successful fallback results cache for one hour; empty/failed results retry after one minute. Cache is in memory. Unknown-length series fetch at most 100 records per source; known-length series page within the deadline. Returned images still depend on the remote image host and can be unavailable.
 
 Live validation: Cowboy Bebop returned 26 numbered episodes with 26 Kitsu thumbnails; first thumbnail HTTP 200. Jikan timed out during that run and Kitsu supplied the titles. Unit fixtures verify MAL precedence, primary preservation, cache, mapping mismatch, outages, unsafe image rejection, and that catalogue/availability routes bypass enrichment.
 
-Provider thumbnails are the third image source: AniList -> Kitsu -> configured playback provider. Cards without metadata artwork lazily request `GET /api/v1/anime/:id/episodes/:episode/thumbnail` with provider/audio/fallback preferences. The endpoint rechecks metadata priority (important when the UI initially renders cached catalogue data), resolves a matching provider episode/server only if still necessary, and redirects to an opaque URL on the existing SSRF-protected media proxy. AniKoto's player `image` field is retained internally with Referer, Origin and User-Agent; it is not returned in playback JSON. No provider credentials or upstream image URLs are exposed through the thumbnail endpoint.
+Episode cards lazily request `GET /api/v1/anime/:id/episodes/:episode/thumbnail` with provider/audio preferences and the saved `providerOrder` list. Thumbnail priority is configured playback providers, then Kitsu, then AniList. Auto follows the saved provider order; a specific provider remains exclusive. The endpoint resolves a matching provider episode/server first, falls back to enriched metadata when no provider image is available, and redirects to an opaque URL on the existing SSRF-protected media proxy. AniKoto's player `image` field is retained internally with Referer, Origin and User-Agent; it is not returned in playback JSON. No provider credentials or upstream image URLs are exposed through the thumbnail endpoint.
 
-Successful provider resolution caches for up to five minutes or upstream expiry, whichever is sooner. Unavailable results cache for one minute. Provider errors retain the numbered placeholder. Images load on demand rather than resolving every episode while loading series details. This fallback fills missing thumbnails, not broken remote metadata image URLs.
+Successful provider resolution caches for up to five minutes or upstream expiry, whichever is sooner. Unavailable results cache for one minute. Provider errors fall back to metadata, then the placeholder if no image is available. Images load on demand rather than resolving every episode while loading series details. The provider cache key includes the saved priority order.
 
 Validation: live Slime season 1 episode 1, with metadata sources intentionally empty, returned HTTP 200 image/jpeg through `/media/`, 202286 bytes with JPEG signature; repeat lookup returned cached redirect. Unit tests cover metadata precedence, resolution caching, unsafe/private URLs, and unavailable results. Browser tests cover lazy provider image loading and error placeholders.
 

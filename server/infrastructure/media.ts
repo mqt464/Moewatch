@@ -11,6 +11,11 @@ import { directProviderRequest } from './provider-http';
 import { validated } from './network';
 
 type PlaylistOptions = { hls?: boolean; playlistKey?: string; audioLanguage?: 'ja' | 'en'; mediaEncryption?: MediaEncryption };
+export function downloadRetryAfter(status: number, value: string | undefined, now = Date.now()): number | undefined {
+  if (status !== 429 && status !== 503) return;
+  const parsed = value && (/^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now);
+  return Math.min(60000, Math.max(status === 429 ? 30000 : 0, typeof parsed === 'number' && Number.isFinite(parsed) ? parsed : 0));
+}
 type Token = { url: string; origin: string; headers: Record<string, string>; expires: number; key: string; playlist: PlaylistOptions };
 export const mediaTokenTtlMs = 2 * 60 * 60_000;
 
@@ -83,7 +88,12 @@ export function preparePlaylist(text: string, options: PlaylistOptions): string 
   const audio = lines.filter(line => /^#EXT-X-MEDIA:.*\bTYPE=AUDIO(?:,|$)/.test(line));
   if (!audio.length) return text;
   const language = options.audioLanguage === 'ja' ? /\bLANGUAGE="(?:ja|jpn|Japanese)"/i : /\bLANGUAGE="(?:en|eng|English)"/i;
-  const selected = audio.filter(line => language.test(line));
+  const candidates = audio.filter(line => language.test(line) && !/commentary/i.test(line));
+  const selected = [...new Set(candidates.map(line => line.match(/\bGROUP-ID="([^"]+)"/)?.[1]))].flatMap(group => {
+    const tracks = candidates.filter(line => line.match(/\bGROUP-ID="([^"]+)"/)?.[1] === group);
+    const chosen = tracks.find(line => /original/i.test(line)) ?? tracks.find(line => /\bDEFAULT=YES\b/.test(line)) ?? tracks[0];
+    return chosen ? [chosen] : [];
+  });
   const groups = new Set(audio.map(line => line.match(/\bGROUP-ID="([^"]+)"/)?.[1]));
   if ([...groups].some(group => !selected.some(line => line.includes(`GROUP-ID="${group}"`)))) throw new ApiError('UNSUPPORTED_MEDIA', 'Requested audio language is unavailable', 502);
   return lines.filter(line => !audio.includes(line) || selected.includes(line)).map(line => {
@@ -247,7 +257,11 @@ export function createMediaProxy() {
     const { response, url } = await upstream(new URL(item.url), { ...item.headers, 'Accept-Encoding': 'identity', ...(resume ? { Range: `bytes=${offset}-`, 'If-Range': validator } : {}) }, 'GET', signal, agents);
     if (response.statusCode !== 200 && !(offset && response.statusCode === 206)) {
       response.destroy();
-      throw Object.assign(new ApiError('UPSTREAM_ERROR', `Download source HTTP ${response.statusCode}`, 502), { retryable: [408, 429, 500, 502, 503, 504].includes(response.statusCode || 0) });
+      const header = response.headers['retry-after'];
+      throw Object.assign(new ApiError('UPSTREAM_ERROR', `Download source HTTP ${response.statusCode}`, 502), {
+        retryable: [408, 429, 500, 502, 503, 504].includes(response.statusCode || 0),
+        retryAfterMs: downloadRetryAfter(response.statusCode || 0, Array.isArray(header) ? header[0] : header),
+      });
     }
     const type = String(response.headers['content-type'] || 'application/octet-stream');
     const kind = mediaAssetKind(url, type, item.playlist);

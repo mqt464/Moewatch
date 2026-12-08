@@ -178,9 +178,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const old = current.current; const library = recordProgress(old.library, progress);
     if (library === old.library) return;
     const next = owner.current ? editEntry(old, progress.anime, progress) : old;
-    // Watching a title adds it to the connected AniList library.
+    // Connected accounts use AniList's episode counts and status rules.
     const status = next.pending[progress.anime.id]?.status ?? libraryStatus(library, progress.anime);
     save({ ...next, library: owner.current ? setLibraryStatus(library, progress.anime, status ?? 'CURRENT') : library });
   }
-  return <Context.Provider value={{ user, configured, loading, error, syncing, lastSynced: state.lastSynced, storageError, library: state.library, restoreLibrary: library => save({ ...current.current, library }), clearHistory: () => save({ ...current.current, library: { ...current.current.library, progress: [] } }), statusFor, setStatus, toggle, update, signingIn, cancelLogin, login, logout, sync }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ user, configured, loading, error, syncing, lastSynced: state.lastSynced, storageError, library: state.library, restoreLibrary: library => save({ ...current.current, library }), clearHistory: () => save({ ...current.current, library: { ...current.current.library, progress: [], historyClearedAt: Date.now() } }), statusFor, setStatus, toggle, update, signingIn, cancelLogin, login, logout, sync }}>{children}</Context.Provider>;
 }

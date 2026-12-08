@@ -1,5 +1,5 @@
 import type { Anime } from '../src/catalog';
-import type { AudioPreference, PlaybackResponse, ProviderPreference } from './api';
+import type { AudioPreference, PlaybackResponse, ProviderPreference, ProviderId } from './api';
 
 export type DownloadQuality = 480 | 720 | 1080;
 export type DownloadEpisode = {
@@ -16,7 +16,9 @@ export type DownloadSeries = {
   audio: AudioPreference;
   quality: DownloadQuality;
   provider: ProviderPreference;
-  fallback: boolean;
+  /** Legacy persisted field. Selection now follows provider mode. */
+  fallback?: boolean;
+  providerOrder?: ProviderId[];
   episodes: DownloadEpisode[];
   created: number;
   artworkWarning?: string;

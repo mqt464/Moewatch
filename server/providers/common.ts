@@ -41,10 +41,10 @@ export function sameOriginUrl(value: unknown, base: string, provider: ProviderId
   return new URL(url);
 }
 
-export async function request(url: string, provider: ProviderId, signal: AbortSignal, referer?: string, extraHeaders?: Record<string, string>): Promise<Response> {
+export async function request(url: string, provider: ProviderId, signal: AbortSignal, referer?: string, extraHeaders?: Record<string, string>, postBody?: string): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(url, { signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]), redirect: 'error', headers: { 'User-Agent': userAgent, Accept: 'application/json, text/html, */*', ...(referer ? { Referer: referer } : {}), 'X-Requested-With': 'XMLHttpRequest', ...extraHeaders } });
+    response = await fetch(url, { ...(postBody !== undefined ? { method: 'POST', body: postBody } : {}), signal: AbortSignal.any([signal, AbortSignal.timeout(12000)]), redirect: 'error', headers: { 'User-Agent': userAgent, Accept: 'application/json, text/html, */*', ...(referer ? { Referer: referer } : {}), 'X-Requested-With': 'XMLHttpRequest', ...extraHeaders } });
   } catch (error) {
     if (signal.aborted) throw error;
     throw new ApiError(error instanceof DOMException && error.name === 'TimeoutError' ? 'TIMEOUT' : 'UPSTREAM_ERROR', 'Provider request failed', 502, provider);

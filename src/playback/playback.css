@@ -214,11 +214,7 @@ html[data-reduce-motion="true"] .player-backdrop { transition: none; }
 .timeline input { touch-action: none; }
 .watch-content :is(button, input) { user-select: none; -webkit-user-select: none; }
 .cinema-panel { overscroll-behavior: contain; }
-/* Keep the custom player landscape even when the browser cannot lock device orientation. */
-@media (pointer:coarse) and (orientation:portrait) and (max-width:600px) {
- .watch-content { inset: auto; top: 50%; left: 50%; width: 100dvh; height: 100dvw; transform: translate(-50%,-50%) rotate(90deg); }
-}
-@media (pointer:coarse) and (max-width:600px), (pointer:coarse) and (max-height:600px) {
+@media (pointer:coarse) and (orientation:landscape) and (max-height:600px) {
  .watch-content { container-type: size; }
  .cinema-header { padding: max(8px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 40px max(16px,env(safe-area-inset-left)); gap: 12px; }
  .cinema-header h1 { font-size: 18px; }
@@ -275,3 +271,13 @@ html[data-input="keyboard"] .player-subtitle-switch, html[data-input="keyboard"]
 @media (prefers-reduced-motion: reduce) { .player-subtitle-switch, .player-subtitle-switch::after { transition: none; } }
 html[data-reduce-motion="true"] .player-subtitle-switch, html[data-reduce-motion="true"] .player-subtitle-switch::after { transition: none; }
 @media (prefers-contrast: more) { .cinema-panel { border: 1px solid #a4a0a4; } }
+
+/* Portrait keeps two reachable control rows; landscape uses the compact toolbar. */
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 600px) {
+ .transport { gap: 8px; justify-content: space-between; }
+ .transport > .cinema-icon:first-child { order: initial; }
+ .player-time { min-width: 0; font-size: 12px; }
+ .cinema-header > div { min-width: 0; overflow-wrap: anywhere; }
+ .cinema-panel { max-height: calc(100dvh - 240px); }
+}
+.cinema-icon:active:not(:disabled) { transform: scale(.97); }

@@ -2,7 +2,7 @@ import { accountStatuses, type AccountStatus } from '../shared/account';
 import type { Anime } from './catalog';
 
 export type Progress = { anime: Anime; episode: number; time: number; duration: number; updated: number };
-export type Library = { saved: Anime[]; progress: Progress[]; statuses?: Record<string, AccountStatus> };
+export type Library = { saved: Anime[]; progress: Progress[]; statuses?: Record<string, AccountStatus>; historyClearedAt?: number };
 export const emptyLibrary: Library = { saved: [], progress: [] };
 
 function validAnime(value: unknown): value is Anime {
@@ -23,6 +23,7 @@ export function readLibrary(raw: string | null): Library {
     if (!value || !Array.isArray(value.saved) || !Array.isArray(value.progress)) return emptyLibrary;
     return {
       saved: value.saved.filter(validAnime),
+      ...(Number.isFinite(value.historyClearedAt) && value.historyClearedAt > 0 ? { historyClearedAt: value.historyClearedAt } : {}),
       ...(value.statuses && typeof value.statuses === 'object' ? { statuses: Object.fromEntries(Object.entries(value.statuses).filter(([id, status]) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && accountStatuses.includes(status as AccountStatus))) as Record<string, AccountStatus> } : {}),
       progress: value.progress.filter((item: Progress) => validAnime(item?.anime) && Number.isInteger(item.episode) && item.episode > 0 && Number.isFinite(item.time) && item.time >= 0 && Number.isFinite(item.duration) && item.duration > 0),
     };
@@ -37,6 +38,12 @@ export function toggleSaved(library: Library, anime: Anime): Library {
 
 export function recordProgress(library: Library, progress: Progress): Library {
   if (!Number.isFinite(progress.duration) || progress.duration <= 0 || !Number.isFinite(progress.time) || progress.time < 0) return library;
+  if (progress.time > 0) {
+    const oldStatus = libraryStatus(library, progress.anime);
+    const status = oldStatus === 'COMPLETED' || oldStatus === 'REPEATING' ? oldStatus
+      : progress.anime.episodes === progress.episode && progress.time / progress.duration >= .95 ? 'COMPLETED' : 'CURRENT';
+    library = setLibraryStatus(library, progress.anime, status);
+  }
   return { ...library, progress: [progress, ...library.progress.filter(item => item.anime.id !== progress.anime.id)].slice(0, 30) };
 }
 

@@ -30,6 +30,22 @@ test('remote pull retains subepisode resume and durable pending edits', () => {
   assert.equal(restored.pending[anime.id].deleted, true);
   assert.equal(mergeRemote(restored, [remote]).library.saved.length, 0);
 });
+
+test('cleared history survives storage and repeated sync without changing AniList entries', () => {
+  const imported = mergeRemote(freshAccount(), [remote]);
+  const cleared = readAccount(JSON.stringify({ ...imported, library: { ...imported.library, progress: [], historyClearedAt: 200000 } }));
+  const synced = mergeRemote(mergeRemote(cleared, [remote]), [remote]);
+  assert.deepEqual(synced.library.progress, []);
+  assert.deepEqual(synced.entries, [remote]);
+  assert.deepEqual(synced.pending, {});
+  assert.equal(synced.library.saved.length, 1);
+  const newer = { ...remote, progress: 4, updatedAt: 201 };
+  assert.equal(mergeRemote(synced, [newer]).library.progress[0].episode, 5);
+  const local = { anime, episode: 4, time: 40, duration: 100, updated: 200001 };
+  assert.deepEqual(mergeRemote({ ...synced, library: { ...synced.library, progress: [local] } }, [remote]).library.progress, [local]);
+  const rewatch = { ...local, episode: 1 };
+  assert.deepEqual(mergeRemote({ ...synced, library: { ...synced.library, progress: [rewatch] } }, [remote]).library.progress, [rewatch]);
+});
 import { setEntryStatus } from './accountSync';
 import { libraryStatus, readLibrary, setLibraryStatus } from './library';
 test('guest statuses persist and legacy saved titles default to planning', () => {

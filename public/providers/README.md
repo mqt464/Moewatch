@@ -1,12 +1,14 @@
 # Provider icons
 
-Website icons downloaded on 2026-11-18 and served locally in settings:
+Website icons fetched on December 8, 2026 and served locally in settings and player menus.
 
-- Re:Anime: https://reanime.cz/favicon-32x32.png
-- AniKoto: https://anikototv.bz/AnikotoTheme/assets/images/favicon.png
-- Miruro: https://www.miruro.tv/apple-touch-icon-180x180.png?v=1.15.9
-- Gotaku: https://gotaku.to/images/icons/favicon.png
+- reanime: https://reanime.cz/favicon-32x32.png
+- anikoto: https://kotoplay.to/favicon.png
+- miruro: https://www.miruro.tv/apple-touch-icon-180x180.png?v=1.16.6
+- gotaku: https://gotaku.to/images/icons/favicon.png
+- mkissa: user-supplied image.png, copied unchanged on December 8, 2026.
+- anipm: https://anipm.pk/favicon-32x32.png?v=20260923b
+- anizone: https://anizone.to/favicon-32x32.png
+- kickassanime: https://kaa.lt/favicon.ico
 
-The mKissa and ani.pm SVGs are neutral text placeholders, not copies of those sites' logos.
-
-These assets retain their respective owners' branding.
+These assets retain their respective owners' branding. No text placeholders are used.

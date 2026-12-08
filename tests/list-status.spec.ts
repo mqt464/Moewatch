@@ -5,6 +5,18 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 0; localStorage.removeItem('moewatch.hero-history'); });
 });
 
+test('homepage Watching includes rewatching and excludes inactive list statuses', async ({ page }) => {
+  await page.route('**/api/v1/**', route => route.abort());
+  await page.addInitScript(titles => {
+    localStorage.setItem('moewatch-library-v1', JSON.stringify({ saved: titles, progress: [],
+      statuses: Object.fromEntries(titles.map((anime, index) => [anime.id, ['CURRENT', 'REPEATING', 'PLANNING'][index]])),
+    }));
+  }, curated.slice(0, 3));
+  await page.goto('/');
+  const row = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Watching', exact: true }) });
+  await expect(row.locator('article')).toHaveCount(2);
+});
+
 test('My List keeps episode progress inside posters in every category', async ({ page }) => {
   await page.route('**/api/v1/**', route => route.abort());
   await page.addInitScript(({ titles }) => {
@@ -120,4 +132,29 @@ test('connected status selection updates AniList through the sync API', async ({
   await expect.poll(() => written?.status).toBe('COMPLETED');
   expect(written?.progress).toBe(anime.episodes);
   await expect(status).toHaveValue('COMPLETED');
+});
+
+test('clearing connected history stays cleared after sync and reload', async ({ page }) => {
+  const anime = curated[0];
+  const entry = { id: 1, mediaId: anime.id, anime, progress: 2, status: 'CURRENT', updatedAt: 1 };
+  const writes: string[] = [];
+  await page.route('**/api/v1/**', route => route.abort());
+  await page.route('**/api/v1/account', route => route.fulfill({ json: { configured: true, user: { id: 42, name: 'Test', avatar: '' } } }));
+  await page.route('**/api/v1/account/list', route => {
+    if (route.request().method() !== 'GET') writes.push(route.request().method());
+    return route.fulfill({ json: { entries: [entry] } });
+  });
+  await page.goto('/settings/data');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}').library?.progress?.length)).toBe(1);
+  page.on('dialog', dialog => dialog.accept());
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await page.goto('/settings/account');
+  await page.getByRole('button', { name: 'Sync now', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Sync now', exact: true })).toBeEnabled();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Sync now', exact: true })).toBeEnabled();
+  const library = await page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}').library);
+  expect(library.progress).toEqual([]);
+  expect(library.saved).toHaveLength(1);
+  expect(writes).toEqual([]);
 });

@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { readFileSync } from 'node:fs';
 import { curated } from '../src/catalog';
+import { providerIds } from '../shared/api';
 import type { DownloadSeries, DownloadsResponse } from '../shared/downloads';
 
 const anime = { ...curated[0], cover: '/favicon.png', banner: '/favicon.png', episodeArtwork: [{ number: 1, title: 'The journey', thumbnail: '/favicon.png' }] };
@@ -36,7 +37,7 @@ async function fixture(page: Page, completed = false) {
     if (path.endsWith('/shared-storage')) return route.fulfill({ json: {} });
     if (path.endsWith('/providers')) return route.fulfill({ json: { providers: [] } });
     if (path.includes('/skip-times/')) return route.fulfill({ json: { status: 'not-found' } });
-    if (path.endsWith('/availability') || path.endsWith('/playback') || path.endsWith('/servers')) {
+    if (path.endsWith('/availability') || path === '/api/v1/playback' || path.endsWith('/servers')) {
       onlineRequests++;
       if (completed) return route.fulfill({ status: 503, json: { error: { code: 'UNAVAILABLE', message: 'Internet disconnected' } } });
       return route.fulfill({ json: { animeId: anime.id, providers: [] } });
@@ -58,7 +59,7 @@ test('one series button starts downloads without a popup and header shows a mini
   await expect(page.locator('.series-download-button')).toHaveAttribute('data-state', 'downloading');
   await expect(page.getByRole('button', { name: /Downloads, 25%/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  expect(requests).toEqual([{ animeId: anime.id, audio: 'sub', provider: 'auto', fallback: true, quality: 720 }]);
+  expect(requests).toEqual([{ animeId: anime.id, audio: 'sub', provider: 'auto', providerOrder: providerIds, quality: 720 }]);
   await page.getByRole('button', { name: /Downloads, 25%/ }).click();
   const popover = page.getByRole('dialog', { name: 'Downloads' });
   await expect(popover.locator('.download-subheading')).toHaveText('0/2 · 2.0 MB/s · 2m remaining');
@@ -96,7 +97,7 @@ test('a Gotaku dub download retains the selected provider, audio and quality', a
   await page.goto(`/anime/${anime.id}`);
   await page.getByRole('button', { name: `Download all available episodes of ${anime.title}` }).click();
   await expect.poll(() => requests.length).toBe(1);
-  expect(requests[0]).toEqual({ animeId: anime.id, audio: 'dub', provider: 'gotaku', fallback: false, quality: 480 });
+  expect(requests[0]).toEqual({ animeId: anime.id, audio: 'dub', provider: 'gotaku', providerOrder: providerIds, quality: 480 });
 });
 
 test('completed download uses an icon and can return to the undownloaded state', async ({ page }) => {
@@ -197,9 +198,9 @@ test('Download settings show storage categories and allow a LAN client to change
   await page.screenshot({ path: 'artifacts/downloads/mobile-settings.png' });
 });
 
-test('downloaded episodes play and seek after reload without checking providers', async ({ page }) => {
+for (const audio of ['sub', 'dub'] as const) test(`downloaded sub episodes play and seek with ${audio} preference after reload without checking providers`, async ({ page }) => {
   const fixtureState = await fixture(page, true);
-  await page.addInitScript(() => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ subtitles: true })));
+  await page.addInitScript(audio => localStorage.setItem('moewatch-settings-v1', JSON.stringify({ subtitles: true, audio })), audio);
   await page.goto(`/watch/${anime.id}/1`);
   await expect.poll(() => page.locator('video').evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
   await expect(page.locator('video')).toHaveAttribute('src', /\/downloads\//);
@@ -210,4 +211,25 @@ test('downloaded episodes play and seek after reload without checking providers'
   await page.reload();
   await expect.poll(() => page.locator('video').evaluate(video => (video as HTMLVideoElement).readyState)).toBeGreaterThanOrEqual(2);
   expect(fixtureState.onlineRequests()).toBe(0);
+});
+
+test.describe('touch download actions', () => {
+ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+ test('downloads start and cancel by tap without hover', async ({ page }) => {
+  const { requests } = await fixture(page);
+  await page.goto('/anime/' + anime.id);
+  const button = page.locator('.series-download-button');
+  await button.tap();
+  await expect(button).toHaveAttribute('data-state', 'downloading');
+  expect(requests).toHaveLength(1);
+  await button.tap();
+  await expect(button).toHaveAttribute('data-state', 'undownloaded');
+ });
+ test('completed downloads can be removed by tap without hover', async ({ page }) => {
+  await fixture(page, true);
+  await page.goto('/anime/' + anime.id);
+  const button = page.getByRole('button', { name: 'Remove download of ' + anime.title, exact: true });
+  await button.tap();
+  await expect(page.locator('.series-download-button')).toHaveAttribute('data-state', 'undownloaded');
+ });
 });

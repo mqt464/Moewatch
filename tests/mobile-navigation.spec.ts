@@ -48,3 +48,19 @@ test('loading cards never widen the mobile viewport', async ({ page }) => {
  expect(widths.page).toBeLessThanOrEqual(widths.viewport);
  expect(widths.body).toBeLessThanOrEqual(widths.viewport);
 });
+
+test('profile actions stay reachable on a short landscape screen', async ({ page }) => {
+ await page.route('**/api/v1/**', route => route.abort());
+ await page.setViewportSize({ width: 844, height: 390 });
+ await page.goto('/settings/account');
+ await page.getByRole('button', { name: 'Profile menu' }).tap();
+ const menu = page.getByRole('menu');
+ await expect(menu).toBeVisible();
+ const box = await menu.boundingBox();
+ expect(box).not.toBeNull();
+ expect(box!.y + box!.height).toBeLessThanOrEqual(390);
+ const settings = page.getByRole('menuitem', { name: 'Settings', exact: true });
+ await settings.scrollIntoViewIfNeeded();
+ await settings.tap();
+ await expect(page).toHaveURL('/settings');
+});

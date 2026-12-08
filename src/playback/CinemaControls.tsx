@@ -13,6 +13,17 @@ import { notifyPartyControl } from './partyPlayback';
 import { needsWatchCheck, recordActivity, watchSession } from './watchSession';
 import { useWatchSession } from './useWatchSession';
 
+function supportsSafariPictureInPicture(video: HTMLVideoElement): video is HTMLVideoElement & {
+  webkitPresentationMode: string;
+  webkitSupportsPresentationMode: (mode: string) => boolean;
+  webkitSetPresentationMode: (mode: string) => void;
+} {
+  return 'webkitPresentationMode' in video && typeof video.webkitPresentationMode === 'string'
+    && 'webkitSupportsPresentationMode' in video && typeof video.webkitSupportsPresentationMode === 'function'
+    && 'webkitSetPresentationMode' in video && typeof video.webkitSetPresentationMode === 'function'
+    && video.webkitSupportsPresentationMode('picture-in-picture');
+}
+
 export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro, outro, tracks, audio, audioAvailable, onAudioChange, animeId, episode, next, nextEpisode, local, children, onError, partyControls }: { videoRef: RefObject<HTMLVideoElement | null>; sourceUrl?: string; sourceType?: 'mp4' | 'webm' | 'hls'; intro?: SkipInterval; outro?: SkipInterval; tracks: SubtitleTrack[]; audio: AudioPreference; audioAvailable: Record<AudioPreference, boolean>; onAudioChange: (audio: AudioPreference) => void; animeId: number; episode: number; next?: () => void; nextEpisode?: { number: number; title?: string; image: string; series: string }; local: boolean; children: ReactNode; onError: (message: string) => void; partyControls?: ReactNode }) {
   const { preferences, update } = usePreferences();
   const track = preferences.subtitles && tracks.length ? Math.max(0, tracks.findIndex(entry => entry.language === preferences.subtitleLanguage)) : -1;
@@ -42,6 +53,7 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     video?.addEventListener('play', pause);
     dialog?.showModal();
     if (document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {});
+      else if (video && supportsSafariPictureInPicture(video) && video.webkitPresentationMode === 'picture-in-picture') video.webkitSetPresentationMode('inline');
     if (document.fullscreenElement === video) void document.exitFullscreen().catch(() => {});
     if (video && 'webkitExitFullscreen' in video && typeof video.webkitExitFullscreen === 'function') video.webkitExitFullscreen();
     return () => { video?.removeEventListener('play', pause); dialog?.close(); };
@@ -53,14 +65,23 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
   }
   const [remaining, setRemaining] = useState(false);
   const [pip, setPip] = useState(false);
+  const [pipAvailable, setPipAvailable] = useState(Boolean(document.pictureInPictureEnabled));
   useEffect(() => {
     const video = videoRef.current;
     if (!video) return;
-    const sync = () => setPip(document.pictureInPictureElement === video);
+    const sync = () => {
+      const safari = supportsSafariPictureInPicture(video);
+      setPipAvailable(Boolean(document.pictureInPictureEnabled) || safari);
+      setPip(document.pictureInPictureElement === video || safari && video.webkitPresentationMode === 'picture-in-picture');
+    };
+    video.addEventListener('webkitpresentationmodechanged', sync);
+    video.addEventListener('loadedmetadata', sync);
     video.addEventListener('enterpictureinpicture', sync);
     video.addEventListener('leavepictureinpicture', sync);
     sync();
     return () => {
+      video.removeEventListener('webkitpresentationmodechanged', sync);
+      video.removeEventListener('loadedmetadata', sync);
       video.removeEventListener('enterpictureinpicture', sync);
       video.removeEventListener('leavepictureinpicture', sync);
       if (document.pictureInPictureElement === video) void document.exitPictureInPicture().catch(() => {});
@@ -110,8 +131,10 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     return () => resize.disconnect();
   }, [renderedPanel]);
   const nextRef = useRef(next); nextRef.current = next;
+  useEffect(() => setCountdown(null), [sourceUrl, animeId, episode, autoNext]);
   useEffect(() => {
     const element = videoRef.current; if (!element) return;
+    const cancelCountdown = () => setCountdown(null);
     const sync = () => { setTime(element.currentTime); setDuration(Number.isFinite(element.duration) ? element.duration : 0); setPaused(element.paused); setVolume(element.volume); setMuted(element.muted); setBuffered(element.buffered.length ? element.buffered.end(element.buffered.length-1) : 0); };
     const ended = () => {
       if (!autoNext || !nextRef.current || local) return;
@@ -121,7 +144,8 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     };
     const events = ['timeupdate','loadedmetadata','play','pause','volumechange','progress','seeking'];
     events.forEach(event => element.addEventListener(event,sync)); element.addEventListener('ended',ended); sync();
-    return () => { events.forEach(event => element.removeEventListener(event,sync)); element.removeEventListener('ended',ended); };
+    element.addEventListener('seeking', cancelCountdown); element.addEventListener('play', cancelCountdown);
+    return () => { events.forEach(event => element.removeEventListener(event,sync)); element.removeEventListener('ended',ended); element.removeEventListener('seeking', cancelCountdown); element.removeEventListener('play', cancelCountdown); };
   }, [videoRef, sourceUrl, autoNext, local, animeId, episode, sleep]);
   const skipKey = JSON.stringify([animeId, episode, audio, sourceUrl, duration]);
   const providerSkip = mergeSkipIntervals(duration, local || !sourceUrl ? {} : { intro, outro });
@@ -192,7 +216,9 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     setNote('');
     try {
       if (document.pictureInPictureElement === video) await document.exitPictureInPicture();
-      else await video.requestPictureInPicture();
+      else if (document.pictureInPictureEnabled) await video.requestPictureInPicture();
+      else if (supportsSafariPictureInPicture(video)) video.webkitSetPresentationMode(video.webkitPresentationMode === 'picture-in-picture' ? 'inline' : 'picture-in-picture');
+      else throw new Error('Picture-in-picture unavailable');
     } catch {
       setNote('Picture-in-picture is unavailable. Try again once the video has loaded.');
     }
@@ -208,6 +234,11 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
       else if (fullscreenMode === 'native' && 'webkitExitFullscreen' in video && typeof video.webkitExitFullscreen === 'function') video.webkitExitFullscreen();
       else if (root && document.fullscreenEnabled && typeof root.requestFullscreen === 'function') {
         await root.requestFullscreen({ navigationUI: 'hide' });
+        // Orientation is best effort: Safari may only expose native video fullscreen.
+        const orientation = screen.orientation;
+        if (window.matchMedia('(pointer: coarse)').matches && orientation && 'lock' in orientation && typeof orientation.lock === 'function') {
+          try { await orientation.lock('landscape'); } catch { /* Keep fullscreen usable when locking is unsupported. */ }
+        }
       }
       else {
         video.controls = true;
@@ -268,10 +299,10 @@ export function CinemaControls({ videoRef, sourceUrl, sourceType = 'mp4', intro,
     {countdown!==null && <div className="next-countdown" role="status"><span>Next episode in {countdown}</span><button onClick={() => {setCountdown(null);next?.();}}>Play now</button><button onClick={() => setCountdown(null)}>Cancel</button></div>}
     {active && countdown===null && <button className="skip-segment" onClick={() => seek(active.end)}>{active.label}<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2.5v11L11 8zM12 2.5h2v11h-2z"/></svg></button>}
       </div>
-      <div className="timeline" onPointerDown={event => { touchScrubbing.current = event.pointerType === 'touch'; }} onPointerUp={event => { if (event.pointerType !== 'mouse') { touchScrubbing.current = false; setScrub(null); } }} onLostPointerCapture={() => { touchScrubbing.current = false; setScrub(null); }} onPointerMove={event => { if (!duration || event.pointerType === 'touch' && !touchScrubbing.current) return; const bounds = event.currentTarget.getBoundingClientRect(); const rotated = !event.currentTarget.closest('.watch-content')?.matches(':fullscreen') && window.matchMedia('(pointer: coarse) and (orientation: portrait) and (max-width: 600px)').matches; const position = Math.max(0, Math.min(1, ((rotated ? event.clientY - bounds.top : event.clientX - bounds.left) - 6) / ((rotated ? bounds.height : bounds.width) - 12))); setScrub({ time: position * duration, position }); }} onPointerLeave={() => setScrub(null)} onPointerCancel={() => { touchScrubbing.current = false; setScrub(null); }} style={{'--played':`${duration?time/duration*100:0}%`,'--buffered':`${duration?buffered/duration*100:0}%`} as React.CSSProperties}><div className="timeline-segments" aria-hidden="true">{(['intro', 'outro'] as const).map(kind => { const interval = skip[kind]; return interval ? <span key={kind} className={`timeline-segment timeline-segment-${kind}`} style={{ left: `${interval.start / duration * 100}%`, width: `${(interval.end - interval.start) / duration * 100}%` }} /> : null; })}</div><input aria-label="Playback position" aria-valuetext={`${clock(time)} of ${clock(duration)}${active ? active.label === 'Skip opening' ? ', opening' : ', ending' : ''}`} type="range" min={0} max={duration||1} step={0.1} value={time} disabled={!duration} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setScrub({ time, position: duration ? time / duration : 0 }); }} onBlur={() => setScrub(null)} onChange={event=>{ const value = Number(event.target.value); seek(value); if (touchScrubbing.current || event.currentTarget.matches(':focus-visible')) setScrub({ time: value, position: duration ? value / duration : 0 }); }}/>{scrub && sourceUrl && <ScrubPreview key={sourceUrl} source={{ url: sourceUrl, type: sourceType }} time={scrub.time} position={scrub.position} visible/>}</div>
+      <div className="timeline" onPointerDown={event => { touchScrubbing.current = event.pointerType === 'touch'; }} onPointerUp={event => { if (event.pointerType !== 'mouse') { touchScrubbing.current = false; setScrub(null); } }} onLostPointerCapture={() => { touchScrubbing.current = false; setScrub(null); }} onPointerMove={event => { if (!duration || event.pointerType === 'touch' && !touchScrubbing.current) return; const bounds = event.currentTarget.getBoundingClientRect(); const position = Math.max(0, Math.min(1, (event.clientX - bounds.left - 6) / (bounds.width - 12))); setScrub({ time: position * duration, position }); }} onPointerLeave={() => setScrub(null)} onPointerCancel={() => { touchScrubbing.current = false; setScrub(null); }} style={{'--played':`${duration?time/duration*100:0}%`,'--buffered':`${duration?buffered/duration*100:0}%`} as React.CSSProperties}><div className="timeline-segments" aria-hidden="true">{(['intro', 'outro'] as const).map(kind => { const interval = skip[kind]; return interval ? <span key={kind} className={`timeline-segment timeline-segment-${kind}`} style={{ left: `${interval.start / duration * 100}%`, width: `${(interval.end - interval.start) / duration * 100}%` }} /> : null; })}</div><input aria-label="Playback position" aria-valuetext={`${clock(time)} of ${clock(duration)}${active ? active.label === 'Skip opening' ? ', opening' : ', ending' : ''}`} type="range" min={0} max={duration||1} step={0.1} value={time} disabled={!duration} onFocus={event => { if (event.currentTarget.matches(':focus-visible')) setScrub({ time, position: duration ? time / duration : 0 }); }} onBlur={() => setScrub(null)} onChange={event=>{ const value = Number(event.target.value); seek(value); if (touchScrubbing.current || event.currentTarget.matches(':focus-visible')) setScrub({ time: value, position: duration ? value / duration : 0 }); }}/>{scrub && sourceUrl && <ScrubPreview key={sourceUrl} source={{ url: sourceUrl, type: sourceType }} time={scrub.time} position={scrub.position} visible/>}</div>
       <div className="cinema-toolbar">
         <div className="transport">{icon(paused?'Play':'Pause',toggle,paused?<Play fill="currentColor"/>:<Pause fill="currentColor"/>,!sourceUrl)}<div className="volume-control">{icon(muted||!volume?'Unmute':'Mute',()=>{if(videoRef.current)videoRef.current.muted=!muted;},muted||!volume?<VolumeX/>:<Volume2/>)}<div className="volume-slider"><input style={{'--volume':`${(muted?0:volume)*100}%`} as React.CSSProperties} type="range" aria-label="Volume" aria-valuetext={`${Math.round((muted?0:volume)*100)}%`} min={0} max={1} step={0.05} value={muted?0:volume} onChange={event=>{if(videoRef.current){videoRef.current.volume=Number(event.target.value);videoRef.current.muted=false;}}}/><span className="volume-tooltip" aria-hidden="true" style={{left:`calc(${(muted?0:volume)*100}% + ${6-(muted?0:volume)*12}px)`}}>{Math.round((muted?0:volume)*100)}%</span></div></div></div>
-        <div className="view-controls">{partyControls}<div className="next-control">{icon('Next episode',()=>next?.(),<SkipForward/>,!next)}{next && nextEpisode && <div className="next-preview" role="tooltip"><img src={nextEpisode.image} alt=""/><div><span className="next-preview-eyebrow">Episode {nextEpisode.number}</span><strong>{nextEpisode.title || nextEpisode.series}</strong></div></div>}</div><button id="player-captions" className="cinema-icon" aria-label="Subtitles" aria-pressed={track>=0} aria-expanded={panel==='subtitles'} onClick={()=>setPanel(panel==='subtitles'?'':'subtitles')}><Captions/><span className="control-caption">Subtitles</span></button><button id="player-settings" className="cinema-icon" aria-label="Playback settings" aria-expanded={panel==='settings'} onClick={()=>setPanel(panel==='settings'?'':'settings')}><Settings2/><span className="control-caption">Settings</span></button>{document.pictureInPictureEnabled && <button type="button" className="cinema-icon" aria-label={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'} title={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'} aria-pressed={pip} disabled={!sourceUrl || !duration} onClick={() => void pictureInPicture()}><PictureInPicture2 aria-hidden="true"/></button>}{icon(fullscreenMode !== 'inline'?'Exit fullscreen':'Fullscreen',()=>void fullscreen(),fullscreenMode !== 'inline'?<Minimize/>:<Maximize/>,!sourceUrl)}</div>
+        <div className="view-controls">{partyControls}<div className="next-control">{icon('Next episode',()=>next?.(),<SkipForward/>,!next)}{next && nextEpisode && <div className="next-preview" role="tooltip"><img src={nextEpisode.image} alt=""/><div><span className="next-preview-eyebrow">Episode {nextEpisode.number}</span><strong>{nextEpisode.title || nextEpisode.series}</strong></div></div>}</div><button id="player-captions" className="cinema-icon" aria-label="Subtitles" aria-pressed={track>=0} aria-expanded={panel==='subtitles'} onClick={()=>setPanel(panel==='subtitles'?'':'subtitles')}><Captions/><span className="control-caption">Subtitles</span></button><button id="player-settings" className="cinema-icon" aria-label="Playback settings" aria-expanded={panel==='settings'} onClick={()=>setPanel(panel==='settings'?'':'settings')}><Settings2/><span className="control-caption">Settings</span></button>{pipAvailable && <button type="button" className="cinema-icon" aria-label={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'} title={pip ? 'Exit picture-in-picture' : 'Picture-in-picture'} aria-pressed={pip} disabled={!sourceUrl || !duration} onClick={() => void pictureInPicture()}><PictureInPicture2 aria-hidden="true"/></button>}{icon(fullscreenMode !== 'inline'?'Exit fullscreen':'Fullscreen',()=>void fullscreen(),fullscreenMode !== 'inline'?<Minimize/>:<Maximize/>,!sourceUrl)}</div>
       </div>
     </div>
   </>;

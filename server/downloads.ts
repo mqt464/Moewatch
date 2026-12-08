@@ -139,7 +139,7 @@ export class DownloadService {
     if (job && this.removing.has(job.id)) throw new ApiError('INVALID_REQUEST', 'Download is being removed. Try again when removal finishes.', 409);
     if (!job) {
       const id = randomUUID();
-      job = { id, anime: structuredClone(anime), audio, quality, provider: request.provider || 'auto', fallback: request.fallback !== false, episodes: [], created: Date.now(), directory: join(this.location, `moewatch-${id}`), files: {} };
+      job = { id, anime: structuredClone(anime), audio, quality, provider: request.provider || 'auto', providerOrder: request.providerOrder, episodes: [], created: Date.now(), directory: join(this.location, `moewatch-${id}`), files: {} };
       this.jobs.unshift(job);
     }
     for (const number of [...new Set(numbers)].sort((a, b) => a - b)) {
@@ -183,7 +183,7 @@ export class DownloadService {
     if (!job || !episode || this.prepared?.id === job.id && this.prepared.episode === episode.number) return;
     this.prepared?.controller.abort();
     const controller = new AbortController();
-    const request = { animeId: job.anime.id, episode: episode.number, provider: job.provider, audio: job.audio, fallback: job.fallback };
+    const request = { animeId: job.anime.id, episode: episode.number, provider: job.provider, audio: job.audio, providerOrder: job.providerOrder };
     this.prepared = { id: job.id, episode: episode.number, controller, started: Date.now(), promise: this.dependencies.resolve(request, AbortSignal.any([signal, controller.signal])).catch(() => undefined) };
   }
 
@@ -205,7 +205,7 @@ export class DownloadService {
         } finally { signal.removeEventListener('abort', aborted); }
       } else prepared.controller.abort();
     }
-    return this.dependencies.resolve({ animeId: job.anime.id, episode, provider: job.provider, audio: job.audio, fallback: job.fallback }, signal, excluded);
+    return this.dependencies.resolve({ animeId: job.anime.id, episode, provider: job.provider, audio: job.audio, providerOrder: job.providerOrder }, signal, excluded);
   }
   private async pump() {
     if (this.running || this.closed || this.failure) return;
@@ -236,7 +236,7 @@ export class DownloadService {
       await this.persist();
       await rm(directory, { recursive: true, force: true });
       for (const key of Object.keys(job.files)) if (key.startsWith(`${folder}/`)) delete job.files[key];
-      const request = { animeId: job.anime.id, episode: episode.number, provider: job.provider, audio: job.audio, fallback: job.fallback };
+      const request = { animeId: job.anime.id, episode: episode.number, provider: job.provider, audio: job.audio, providerOrder: job.providerOrder };
       let playback: PlaybackResponse;
       let media: Awaited<ReturnType<typeof saveMedia>>;
       let source: PlaybackResponse['sources'][number];
@@ -266,7 +266,7 @@ export class DownloadService {
         } catch (error) {
           const key = `${playback.provider}:${playback.server.id}`;
           const diskError = (error instanceof Error && /^(Download storage limit|Disk space is low)/.test(error.message)) || ['ENOSPC', 'EACCES', 'EPERM', 'EROFS'].includes((error as NodeJS.ErrnoException).code || '');
-          if (!job.fallback || diskError || signal.aborted || excluded.includes(key) || excluded.length >= 17) throw error;
+          if (diskError || signal.aborted || excluded.includes(key) || excluded.length >= 17) throw error;
           excluded.push(key);
           await rm(directory, { recursive: true, force: true });
           episode.progress = 0; episode.bytes = 0;

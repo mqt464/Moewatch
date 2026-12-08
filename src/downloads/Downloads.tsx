@@ -32,7 +32,7 @@ export function DownloadButton({ anime }: { anime: Anime }) {
     setBusy(true); setError('');
     try {
       if ((active || complete) && job) await apiRequest(`/downloads/${job.id}`, { method: 'DELETE' });
-      else await apiRequest('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ animeId: anime.id, audio: preferences.audio, provider: preferences.provider, fallback: preferences.providerFallback, quality: preferences.downloadQuality }) });
+      else await apiRequest('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ animeId: anime.id, audio: preferences.audio, provider: preferences.provider, providerOrder: preferences.providerOrder, quality: preferences.downloadQuality }) });
       await refresh();
     } catch (failure) { setError(failure instanceof Error ? failure.message : 'Download could not be updated.'); }
     finally { setBusy(false); }

@@ -1,14 +1,14 @@
 import type { ApiErrorBody, ApiErrorCode, AvailabilityResponse, PlaybackRequest, PlaybackResponse, ProviderId, ProviderStatus, ServersResponse, AudioPreference } from '../shared/api';
 
-export const providerNames = { reanime: 'Re:Anime', anikoto: 'KotoPlay / AniKoto', miruro: 'Miruro', mkissa: 'mKissa', gotaku: 'Gotaku', anipm: 'ani.pm' };
-export const providerIcons: Record<ProviderId, string> = { reanime: '/providers/reanime.png', anikoto: '/providers/anikoto.png', miruro: '/providers/miruro.png', gotaku: '/providers/gotaku.png', mkissa: '/providers/mkissa.svg', anipm: '/providers/anipm.svg' };
+export const providerNames = { reanime: 'Re:Anime', anikoto: 'KotoPlay / AniKoto', miruro: 'Miruro', mkissa: 'mKissa', gotaku: 'Gotaku', anipm: 'ani.pm', anizone: 'AniZone', kickassanime: 'KickAssAnime' };
+export const providerIcons: Record<ProviderId, string> = { reanime: '/providers/reanime.png', anikoto: '/providers/anikoto.png', miruro: '/providers/miruro.png', gotaku: '/providers/gotaku.png', mkissa: '/providers/mkissa.png', anipm: '/providers/anipm.png', anizone: '/providers/anizone.png', kickassanime: '/providers/kickassanime.ico' };
 
 export class ApiError extends Error {
   constructor(public code: ApiErrorCode, message: string, public attempts: ApiErrorBody['attempts'] = []) { super(message); }
 }
 
-export async function apiRequest<Result>(path: string, options: RequestInit = {}): Promise<Result> {
-  const timeout = AbortSignal.timeout(45000);
+export async function apiRequest<Result>(path: string, options: RequestInit = {}, timeoutMs = 45000): Promise<Result> {
+  const timeout = AbortSignal.timeout(timeoutMs);
   const signal = options.signal ? AbortSignal.any([options.signal, timeout]) : timeout;
   const response = await fetch(`/api/v1${path}`, { ...options, signal, headers: { Accept: 'application/json', ...options.headers } });
   let body;
@@ -25,10 +25,10 @@ export async function fetchProviders(signal?: AbortSignal) {
   if (!Array.isArray(result.providers)) throw new ApiError('UPSTREAM_ERROR', 'Moewatch returned invalid provider data.');
   return result;
 }
-export async function fetchAvailability(animeId: number, signal?: AbortSignal) {
-  const result = await apiRequest<AvailabilityResponse>(`/anime/${animeId}/availability`, { signal });
+export async function fetchAvailability(animeId: number, signal?: AbortSignal, provider?: ProviderId) {
+  const result = await apiRequest<AvailabilityResponse>(`/anime/${animeId}/availability${provider ? `?provider=${provider}` : ""}`, { signal });
   if (!Array.isArray(result.providers) || !result.providers.every(entry => entry && Array.isArray(entry.episodes))) throw new ApiError('UPSTREAM_ERROR', 'Moewatch returned invalid episode data.');
   return result;
 }
 export const fetchServers = (animeId: number, episode: number, provider: ProviderId, audio: AudioPreference, signal?: AbortSignal) => apiRequest<ServersResponse>(`/anime/${animeId}/episodes/${episode}/servers?provider=${provider}&audio=${audio}`, { signal });
-export const resolvePlayback = (request: PlaybackRequest, signal?: AbortSignal) => apiRequest<PlaybackResponse>('/playback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal });
+export const resolvePlayback = (request: PlaybackRequest, signal?: AbortSignal) => apiRequest<PlaybackResponse>('/playback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(request), signal }, 90000);

@@ -142,7 +142,7 @@ test('API rejects cross-origin requests and unknown Host headers', async () => {
   assert.equal(rebinding, 403);
 });
 
-test('fallback tries another server without leaking headers or switching audio', async () => {
+test('automatic servers recover while manual servers stay exact without switching audio', async () => {
   const source = provider('anikoto');
   source.servers = async () => [{ id: 'bad', name: 'Bad', audio: 'dub' }, { id: 'good', name: 'Good', audio: 'dub' }, { id: 'sub-only', name: 'Sub', audio: 'sub' }];
   const resolved: string[] = [];
@@ -155,7 +155,7 @@ test('fallback tries another server without leaking headers or switching audio',
   await new Promise<void>(resolve => instance.listen(0, '127.0.0.1', resolve));
   const endpoint = `http://127.0.0.1:${(instance.address() as AddressInfo).port}/api/v1/playback`;
   try {
-    const request = { animeId: 1, episode: 1, provider: 'anikoto', audio: 'dub', serverId: 'bad' };
+    const request = { animeId: 1, episode: 1, provider: 'anikoto', audio: 'dub' };
     const response = await fetch(endpoint, { method: 'POST', body: JSON.stringify(request) });
     assert.equal(response.status, 200);
     const result = await response.json();
@@ -165,7 +165,7 @@ test('fallback tries another server without leaking headers or switching audio',
     assert.equal(result.attempts[0].code, 'UPSTREAM_BLOCKED');
     assert.ok(result.expiresAt > Date.now() + 60 * 60_000);
     resolved.length = 0;
-    const strict = await fetch(endpoint, { method: 'POST', body: JSON.stringify({ ...request, fallback: false }) });
+    const strict = await fetch(endpoint, { method: 'POST', body: JSON.stringify({ ...request, serverId: 'bad', fallback: true }) });
     assert.equal(strict.status, 503);
     assert.deepEqual(resolved, ['bad']);
   } finally { instance.closeAllConnections(); await new Promise<void>(resolve => instance.close(() => resolve())); }
@@ -215,7 +215,7 @@ test('series details enrich episode fields while search and playback availabilit
   } finally { instance.closeAllConnections(); await new Promise<void>(resolve => instance.close(() => resolve())); }
 });
 
-test('thumbnail source order skips providers for metadata images and caches provider resolution', async () => {
+test('thumbnail source order prefers providers over metadata and caches provider resolution', async () => {
   let resolutions = 0;
   const source = provider('anikoto');
   source.resolve = async () => { resolutions++; return { sources: [], subtitles: [], thumbnail: 'https://8.8.8.8/episode.jpg', headers: { Referer: 'https://player.example/' } }; };
@@ -225,7 +225,7 @@ test('thumbnail source order skips providers for metadata images and caches prov
   const endpoint = `http://127.0.0.1:${(instance.address() as AddressInfo).port}/api/v1/anime/1/episodes/1/thumbnail`;
   try {
     let response = await fetch(endpoint, { redirect: 'manual' });
-    assert.equal(response.status, 302); assert.equal(resolutions, 0);
+    assert.equal(response.status, 302); assert.equal(resolutions, 1);
     assert.match(response.headers.get('location')!, /^\/media\/[\w-]+$/);
     metadataImage = false;
     response = await fetch(endpoint, { redirect: 'manual' });
@@ -235,6 +235,30 @@ test('thumbnail source order skips providers for metadata images and caches prov
     assert.equal(response.headers.get('location'), first); assert.equal(resolutions, 1);
     assert.ok(!JSON.stringify([...response.headers]).includes('player.example'));
     assert.ok(!JSON.stringify([...response.headers]).includes('8.8.8.8'));
+  } finally { instance.closeAllConnections(); await new Promise<void>(resolve => instance.close(() => resolve())); }
+});
+
+test('thumbnail priority follows settings and falls back to metadata', async () => {
+  const calls: string[] = [];
+  const first = provider('anikoto'), second = provider('reanime');
+  first.resolve = async () => { calls.push('anikoto'); return { sources: [], subtitles: [] }; };
+  second.resolve = async () => { calls.push('reanime'); return { sources: [], subtitles: [], thumbnail: 'https://8.8.8.8/provider.jpg' }; };
+  let enrichments = 0;
+  const instance = createServer({ catalog, providers: [first, second], episodeMetadata: async anime => {
+    enrichments++;
+    return { ...anime, episodeArtwork: [{ number: 1, title: '', thumbnail: 'https://8.8.8.8/fallback.jpg' }] };
+  } });
+  await new Promise<void>(resolve => instance.listen(0, '127.0.0.1', resolve));
+  const endpoint = `http://127.0.0.1:${(instance.address() as AddressInfo).port}/api/v1/anime/1/episodes/1/thumbnail`;
+  try {
+    assert.equal((await fetch(endpoint + '?providerOrder=reanime,anikoto', { redirect: 'manual' })).status, 302);
+    assert.deepEqual(calls, ['reanime']); assert.equal(enrichments, 0);
+    assert.equal((await fetch(endpoint + '?providerOrder=anikoto,reanime', { redirect: 'manual' })).status, 302);
+    assert.deepEqual(calls, ['reanime', 'anikoto', 'reanime']);
+    assert.equal((await fetch(endpoint + '?provider=anikoto', { redirect: 'manual' })).status, 302);
+    assert.equal(enrichments, 1);
+    assert.equal((await fetch(endpoint + '?providerOrder=invalid')).status, 400);
+    assert.equal((await fetch(endpoint + '?providerOrder=anikoto,anikoto')).status, 400);
   } finally { instance.closeAllConnections(); await new Promise<void>(resolve => instance.close(() => resolve())); }
 });
 
@@ -292,4 +316,20 @@ test('playback rejects unknown and duplicate provider priorities', async () => {
     const response = await fetch(`${root}/api/v1/playback`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ animeId: 1, episode: 1, providerOrder }) });
     assert.equal(response.status, 400);
   }
+});
+
+ test('manual provider never switches and Auto ignores the legacy fallback flag', async () => {
+  const post = (body: object) => fetch(root + '/api/v1/playback', { method: 'POST', body: JSON.stringify({ animeId: 1, episode: 1, ...body }) });
+  assert.equal((await post({ provider: 'reanime', fallback: true })).status, 503);
+  const automatic = await post({ provider: 'auto', fallback: false });
+  assert.equal(automatic.status, 200);
+  assert.equal((await automatic.json()).provider, 'anikoto');
+  assert.equal((await post({ excluded: ['anikoto:anikoto-server'] })).status, 503);
+  for (const excluded of ['bad', [42], Array(101).fill('x')]) assert.equal((await post({ excluded })).status, 400);
+});
+
+test('availability can check one provider independently', async () => {
+  const response = await fetch(root + '/api/v1/anime/1/availability?provider=anikoto');
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).providers.map((entry: { provider: string }) => entry.provider), ['anikoto']);
 });

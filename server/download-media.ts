@@ -34,6 +34,11 @@ export function retryableDownloadError(error: unknown): boolean {
   return ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'ECONNREFUSED', 'EPIPE', 'ERR_STREAM_PREMATURE_CLOSE', 'TIMEOUT', 'RATE_LIMITED'].includes(failure?.code || '');
 }
 
+export function downloadRetryDelay(error: unknown, attempt: number): number {
+  const hint = error && typeof error === 'object' && 'retryAfterMs' in error ? error.retryAfterMs : undefined;
+  return Math.max(250 * 2 ** attempt, typeof hint === 'number' && Number.isFinite(hint) ? Math.min(60000, Math.max(0, hint)) : 0);
+}
+
 export type DownloadProgress = { transferredBytes: number; totalBytes?: number };
 type Asset = { url: string; name: string; playlist: boolean; text?: string; bytes: number; length?: number; duration: number; group?: string; complete: boolean; opened?: Awaited<ReturnType<DownloadReader>> };
 
@@ -78,7 +83,7 @@ export async function saveMedia(options: { url: string; directory: string; read:
       try { return await operation(); }
       catch (error) {
         if (signal.aborted || attempt >= 2 || !retryableDownloadError(error)) throw error;
-        await delay(250 * 2 ** attempt, undefined, { signal });
+        await delay(downloadRetryDelay(error, attempt), undefined, { signal });
       }
     }
   }

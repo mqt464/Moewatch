@@ -85,8 +85,11 @@ export function Player({ source, videoRef, label, onSave, onReady, onBuffering, 
         hls = new Hls({ backBufferLength: 30 });
         hls.on(Hls.Events.ERROR, (_event, data) => {
           if (data.fatal && !disposed) {
-            dispose();
-            callbacks.current.onError('This stream cannot be played. Try another server.');
+            try {
+              callbacks.current.onError('This stream cannot be played. Try another server.');
+            } finally {
+              dispose();
+            }
           }
         });
         hls.loadSource(source.url);

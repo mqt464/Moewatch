@@ -71,17 +71,17 @@ function audioPreference(value: string | null): AudioPreference {
   throw new ApiError('INVALID_REQUEST', 'Invalid audio preference', 400);
 }
 
-function ordered(all: AnimeProvider[], selected: ProviderPreference = 'auto', fallback = true, priority: ProviderId[] = []): AnimeProvider[] {
+function ordered(all: AnimeProvider[], selected: ProviderPreference = 'auto', priority: ProviderId[] = []): AnimeProvider[] {
   all = [...all].sort((a, b) => {
     const rank = (id: ProviderId) => priority.includes(id) ? priority.indexOf(id) : priority.length;
     return rank(a.id) - rank(b.id);
   });
   const configured = all.filter(provider => provider.configured);
-  if (selected === 'auto') return fallback ? configured : configured.slice(0, 1);
+  if (selected === 'auto') return configured;
   const first = all.find(provider => provider.id === selected);
   if (!first) throw new ApiError('INVALID_REQUEST', 'Unknown provider', 400);
-  if (!first.configured && !fallback) throw new ApiError('UNAVAILABLE', 'Provider is unconfigured', 503, first.id);
-  return fallback ? [first, ...configured.filter(provider => provider.id !== selected)] : [first];
+  if (!first.configured) throw new ApiError('UNAVAILABLE', 'Provider is unconfigured', 503, first.id);
+  return [first];
 }
 
 function validatePlayback(value: unknown): PlaybackRequest {
@@ -98,7 +98,8 @@ function validatePlayback(value: unknown): PlaybackRequest {
     if (!Array.isArray(request.providerOrder) || request.providerOrder.length > providerIds.length || !request.providerOrder.every((id: unknown) => providerIds.some(known => known === id)) || new Set(request.providerOrder).size !== request.providerOrder.length) throw new ApiError('INVALID_REQUEST', 'Invalid provider order', 400);
     providerOrder = request.providerOrder;
   }
-  return { animeId, episode, provider, providerOrder, serverId: request.serverId as string | undefined, audio, fallback: request.fallback as boolean | undefined };
+  if (request.excluded !== undefined && (!Array.isArray(request.excluded) || request.excluded.length > 100 || !request.excluded.every((id: unknown) => typeof id === 'string' && id.length <= 8300))) throw new ApiError('INVALID_REQUEST', 'Invalid excluded servers', 400);
+  return { animeId, episode, provider, providerOrder, serverId: request.serverId as string | undefined, audio, excluded: request.excluded as string[] | undefined };
 }
 
 export function createApiHandler(options: AppOptions = {}) {
@@ -122,7 +123,7 @@ export function createApiHandler(options: AppOptions = {}) {
     stateFile: options.downloadStateFile, defaultLocation: options.downloadLocation,
     read: media.read, resolve: playback,
     artwork: async url => media.issue(url),
-    thumbnail: (anime, episode, request, signal) => providerThumbnail(anime, episode, request.provider || 'auto', request.audio || 'sub', request.fallback !== false, signal),
+    thumbnail: (anime, episode, request, signal) => providerThumbnail(anime, episode, request.provider || 'auto', request.audio || 'sub', signal, request.providerOrder),
   });
 
   async function animeById(id: number, signal: AbortSignal, allowCached = false): Promise<Anime | null> {
@@ -142,8 +143,8 @@ export function createApiHandler(options: AppOptions = {}) {
     return result.status === 'matched' ? result.title.id : null;
   }
 
-  async function availability(anime: Anime, signal: AbortSignal): Promise<ProviderAvailability[]> {
-    return Promise.all(all.map(async provider => {
+  async function availability(anime: Anime, signal: AbortSignal, selected: ProviderPreference = 'auto'): Promise<ProviderAvailability[]> {
+    return Promise.all(all.filter(provider => selected === 'auto' || provider.id === selected).map(async provider => {
       if (!provider.configured) return { provider: provider.id, status: 'error' as const, episodes: [], error: { code: 'UNAVAILABLE' as const, message: provider.note ?? 'Provider is unconfigured', provider: provider.id } };
       try {
         const titleId = await matched(provider, anime, signal);
@@ -164,12 +165,12 @@ export function createApiHandler(options: AppOptions = {}) {
     return episodes.find(episode => episode.number === number && episode.kind === 'regular' && canTryEpisodeAudio(episode, audio)) ?? null;
   }
 
-  async function providerThumbnail(anime: Anime, number: number, selected: ProviderPreference, audio: AudioPreference, fallback: boolean, parent: AbortSignal): Promise<string | null> {
-    const key = JSON.stringify([anime.id, number, selected, audio, fallback]);
+  async function providerThumbnail(anime: Anime, number: number, selected: ProviderPreference, audio: AudioPreference, parent: AbortSignal, priority: ProviderId[] = []): Promise<string | null> {
+    const key = JSON.stringify([anime.id, number, selected, audio, priority]);
     const cached = thumbnailCache.get(key);
     if (cached !== undefined) return cached;
     const signal = AbortSignal.any([parent, AbortSignal.timeout(15000)]);
-    for (const provider of ordered(all, selected, fallback)) {
+    for (const provider of ordered(all, selected, priority)) {
       if (!provider.configured || signal.aborted) continue;
       try {
         const episode = await episodeFor(provider, anime, number, audio, signal);
@@ -194,12 +195,12 @@ export function createApiHandler(options: AppOptions = {}) {
   }
 
   async function playback(request: PlaybackRequest, signal: AbortSignal, excluded: string[] = []) {
-    const deadline = AbortSignal.any([signal, AbortSignal.timeout(25_000)]);
+    const deadline = AbortSignal.any([signal, AbortSignal.timeout(15_000 + all.length * 10_000)]);
     const anime = await animeById(request.animeId, deadline, true);
     if (!anime) throw new ApiError('NOT_FOUND', 'Anime not found', 404);
     const attempts: PlaybackAttempt[] = [];
     const audio = request.audio ?? 'sub';
-    const candidates = ordered(all, request.provider, request.fallback !== false, request.providerOrder);
+    const candidates = ordered(all, request.provider, request.providerOrder);
     if (!candidates.length) throw new ApiError('UNAVAILABLE', 'No configured providers', 503);
     for (const provider of candidates) {
       if (deadline.aborted) break;
@@ -211,7 +212,7 @@ export function createApiHandler(options: AppOptions = {}) {
         const servers = await withTimeout(child => provider.servers(episode.id, child), providerSignal);
         const matchingServers = servers.filter(server => server.audio === audio);
         const preferredServer = request.provider === provider.id ? request.serverId : undefined;
-        const eligible = (preferredServer ? [...matchingServers.filter(server => server.id === preferredServer), ...(request.fallback !== false ? matchingServers.filter(server => server.id !== preferredServer) : [])] : matchingServers).slice(0, 6);
+        const eligible = preferredServer ? matchingServers.filter(server => server.id === preferredServer) : matchingServers;
         if (!eligible.length) { attempts.push({ provider: provider.id, code: 'UNAVAILABLE', message: 'No matching server' }); continue; }
         for (const server of eligible) {
           if (excluded.includes(`${provider.id}:${server.id}`)) continue;
@@ -315,7 +316,7 @@ export function createApiHandler(options: AppOptions = {}) {
         if (!anime) throw new ApiError('NOT_FOUND', 'Anime not found', 404);
         const enriched = await enrichEpisodes(anime, controller.signal);
         const found = await availability(anime, controller.signal);
-        const candidates = ordered(all, input.provider, input.fallback !== false).map(provider => provider.id);
+        const candidates = ordered(all, input.provider, input.providerOrder).map(provider => provider.id);
         const episodes = found.filter(entry => candidates.includes(entry.provider)).flatMap(entry => entry.episodes).filter(episode => episode.kind === 'regular' && canTryEpisodeAudio(episode, input.audio || 'sub')).map(episode => episode.number);
         if (!episodes.length) throw new ApiError('UNAVAILABLE', 'No episodes are available in your preferred audio.', 503);
         return send(response, 202, { download: await downloads.enqueue(enriched, episodes, input, quality) });
@@ -416,21 +417,23 @@ export function createApiHandler(options: AppOptions = {}) {
       if (method === 'POST' && route === 'playback') {
         const input = validatePlayback(await readJson(request));
         const local = await downloads.playback(input.animeId, input.episode, input.audio || 'sub').catch(() => undefined);
-        if (local) return send(response, 200, local);
-        return send(response, 200, await withTimeout(child => playback(input, child), controller.signal, 25_000));
+        if (local && (!input.provider || input.provider === 'auto') && !input.serverId) return send(response, 200, local);
+        return send(response, 200, await playback(input, controller.signal, input.excluded));
       }
       const thumbnail = /^anime\/(\d+)\/episodes\/(\d+)\/thumbnail$/.exec(route);
       if (method === 'GET' && thumbnail) {
         const id = positive(thumbnail[1]), number = positive(thumbnail[2]);
         const selected = preference(url.searchParams.get('provider'), true) ?? 'auto';
         const audio = audioPreference(url.searchParams.get('audio'));
-        const fallback = url.searchParams.get('fallback') !== 'false';
+        const priority = validatePlayback({ animeId: id, episode: number, providerOrder: url.searchParams.get('providerOrder')?.split(',').filter(Boolean) }).providerOrder;
         const anime = await animeById(id, controller.signal, true);
         if (!anime || anime.episodes && number > anime.episodes || number > 10000) throw new ApiError('NOT_FOUND', 'Episode not found', 404);
-        // The detail page may still be displaying cached catalogue data; enforce source order here too.
-        const enriched = await enrichEpisodes(anime, controller.signal);
-        const existing = enriched.episodeArtwork?.find(e => e.number === number)?.thumbnail;
-        const target = existing ? await media.issue(existing) : await providerThumbnail(anime, number, selected, audio, fallback, controller.signal);
+        let target = await providerThumbnail(anime, number, selected, audio, controller.signal, priority);
+        if (!target) {
+          const enriched = await enrichEpisodes(anime, controller.signal);
+          const existing = enriched.episodeArtwork?.find(e => e.number === number)?.thumbnail;
+          if (existing) target = await media.issue(existing);
+        }
         if (!target) throw new ApiError('NOT_FOUND', 'Episode thumbnail unavailable', 404);
         response.writeHead(302, { Location: target, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' });
         response.end();
@@ -450,10 +453,10 @@ export function createApiHandler(options: AppOptions = {}) {
         const anime = await animeById(id, controller.signal, Boolean(match[2]));
         if (!match[2]) return send(response, 200, { anime: anime ? await enrichEpisodes(anime, controller.signal) : anime });
         if (!anime) throw new ApiError('NOT_FOUND', 'Anime not found', 404);
-        if (match[2] === 'availability') return send(response, 200, { animeId: id, providers: await availability(anime, controller.signal) });
+        if (match[2] === 'availability') return send(response, 200, { animeId: id, providers: await availability(anime, controller.signal, preference(url.searchParams.get('provider'), true)) });
         const selected = preference(url.searchParams.get('provider'), true);
         const audio = audioPreference(url.searchParams.get('audio'));
-        const candidates = ordered(all, selected, !selected || selected === 'auto');
+        const candidates = ordered(all, selected);
         for (const provider of candidates) {
           if (!provider.configured) continue;
           try {

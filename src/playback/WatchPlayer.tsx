@@ -10,7 +10,7 @@ import type { Anime } from '../catalog';
 import type { Progress } from '../library';
 import { usePreferences } from '../PreferencesContext';
 import { type AudioPreference, type PlaybackResponse, type PlaybackSource, type ProviderPreference, type ProviderServer } from '../../shared/api';
-import { availableEpisodes, useAvailability } from './availability';
+import { availableEpisodes, playbackAudio, providerUnavailable, useAvailability } from './availability';
 import { canResume, Player, togglePlayback } from './Player';
 import './playback.css';
 import { useDiscordPresence } from './discord';
@@ -24,11 +24,14 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   const navigate = useNavigate();
   const location = useLocation();
   const { data: downloads, loading: downloadsLoading } = useDownloads();
-  const savedEpisodes = downloads?.downloads.filter(job => job.anime.id === anime.id && job.audio === preferences.audio).flatMap(job => job.episodes).filter(episode => episode.status === 'complete') || [];
-  const downloaded = savedEpisodes.find(saved => saved.number === episode)?.playback;
+  const savedJobs = downloads?.downloads.filter(job => job.anime.id === anime.id) || [];
+  const savedEpisodes = savedJobs.flatMap(job => job.episodes).filter(episode => episode.status === 'complete');
+  const downloaded = savedJobs.find(job => job.audio === preferences.audio)?.episodes.find(saved => saved.number === episode && saved.status === 'complete')?.playback
+    ?? savedEpisodes.find(saved => saved.number === episode)?.playback;
   const availability = useAvailability(anime.id, !downloadsLoading && !downloaded);
   const [provider, setProvider] = useState<ProviderPreference>(preferences.provider);
-  const audio = preferences.audio;
+  const audio = downloaded?.audio ?? playbackAudio(availability.data, episode, preferences.audio, provider);
+  const audioReady = !availability.loading || availableEpisodes(availability.data, preferences.audio, provider).includes(episode);
   const [serverId, setServerId] = useState('');
   const [servers, setServers] = useState<ProviderServer[]>([]);
   const [playback, setPlayback] = useState<PlaybackResponse | null>(null);
@@ -39,16 +42,16 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   const [error, setError] = useState('');
   const [resumeNote, setResumeNote] = useState('');
   const [revision, setRevision] = useState(0);
-  const [retry, setRetry] = useState<{ key: string; after: PlaybackResponse['provider'] } | null>(null);
+  const [retry, setRetry] = useState<{ key: string; excluded: string[] } | null>(null);
   const failedSource = useRef('');
   // Compare provider order by value because shared settings recreate its array.
-  const requestKey = JSON.stringify([anime.id, episode, provider, audio, serverId, preferences.providerFallback, preferences.providerOrder, revision]);
+  const requestKey = JSON.stringify([anime.id, episode, provider, audio, serverId, preferences.providerOrder, revision]);
   const video = useRef<HTMLVideoElement>(null);
   const lastSave = useRef(0);
   const localUrl = useRef('');
-  const episodes = [...new Set([...savedEpisodes.map(episode => episode.number), ...availableEpisodes(availability.data, audio, preferences.providerFallback ? 'auto' : provider)])].sort((a, b) => a - b);
-  const requestedEpisodes = availableEpisodes(availability.data, audio, provider);
-  const playable = !!downloaded || (preferences.providerFallback ? episodes : requestedEpisodes).includes(episode);
+  const recovery = useRef<{ key: string; time: number; duration: number; paused: boolean; rate: number } | null>(null);
+  const episodes = [...new Set([...savedEpisodes.map(episode => episode.number), ...availableEpisodes(availability.data, audio, provider, true)])].sort((a, b) => a - b);
+
   const effectivePlayback = downloaded || playback;
   const source: PlaybackSource | undefined = localSource ? { url: localSource, type: 'mp4' } : effectivePlayback?.sources[0];
   useDiscordPresence(video, anime, episode, source?.url);
@@ -59,50 +62,22 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   const episodeThumbnail = typeof location.state?.episodeThumbnail === 'string' ? location.state.episodeThumbnail : anime.episodeArtwork?.find(entry => entry.number === episode)?.thumbnail;
   const nextArtwork = anime.episodeArtwork?.find(entry => entry.number === nextEpisode);
 
-  useEffect(() => {
-    const root = document.querySelector<HTMLElement>('.watch-content');
-    // Safari can ignore CSS overscroll rules for browser history gestures.
-    const preventPageSwipe = (event: TouchEvent) => {
-      if (event.target instanceof Element && event.target.closest('.cinema-panel,input[type="range"]')) return;
-      if (event.cancelable) event.preventDefault();
-    };
-    const preventEdgeSwipe = (event: TouchEvent) => {
-      if (event.touches.length !== 1) return;
-      if (event.target instanceof Element && event.target.closest('a,button,input,select,.cinema-panel')) return;
-      const x = event.touches[0].clientX;
-      if (x <= 24 || x >= innerWidth - 24) preventPageSwipe(event);
-    };
-    root?.addEventListener('touchmove', preventPageSwipe, { passive: false });
-    root?.addEventListener('touchstart', preventEdgeSwipe, { passive: false });
-    return () => {
-      root?.removeEventListener('touchmove', preventPageSwipe);
-      root?.removeEventListener('touchstart', preventEdgeSwipe);
-    };
-  }, []);
   useEffect(() => () => { if (localUrl.current) URL.revokeObjectURL(localUrl.current); }, []);
   useEffect(() => {
-    if (localSource || downloaded || downloadsLoading || availability.loading || !playable) { setLoading(false); return; }
+    if (localSource || downloaded || downloadsLoading) { setLoading(false); return; }
+    if (!audioReady) { setLoading(true); setError(''); setPlayback(null); return; }
     const controller = new AbortController();
+    if (recovery.current?.key !== requestKey) recovery.current = null;
     setLoading(true); setError(''); setPlayback(null);
     async function resolve() {
-      if (retry?.key !== requestKey) return resolvePlayback({ animeId: anime.id, episode, provider, providerOrder: preferences.providerOrder, audio, fallback: preferences.providerFallback, ...(serverId ? { serverId } : {}) }, controller.signal);
-      const remaining = preferences.providerOrder.slice(preferences.providerOrder.indexOf(retry.after) + 1);
-      for (const candidate of remaining) {
-        if (controller.signal.aborted) throw controller.signal.reason;
-        try {
-          return await resolvePlayback({ animeId: anime.id, episode, provider: candidate, audio, fallback: false }, controller.signal);
-        } catch (failure) {
-          if (controller.signal.aborted) throw failure;
-        }
-      }
-      throw new Error('Providers exhausted');
+      return resolvePlayback({ animeId: anime.id, episode, provider, providerOrder: preferences.providerOrder, audio, ...(serverId ? { serverId } : {}), ...(retry?.key === requestKey ? { excluded: retry.excluded } : {}) }, controller.signal);
     }
     resolve()
       .then(result => { if (!controller.signal.aborted) { setPlayback(result); setBuffering(true); } })
       .catch(() => { if (!controller.signal.aborted) setError('No playable source found. Try another server.'); })
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [anime.id, episode, provider, audio, serverId, preferences.providerFallback, playable, availability.loading, localSource, revision, downloaded?.sources[0]?.url, downloadsLoading, retry, requestKey]);
+  }, [anime.id, episode, provider, audio, audioReady, serverId, localSource, revision, downloaded?.sources[0]?.url, downloadsLoading, retry, requestKey]);
 
   const selectedProvider = provider === 'auto' ? playback?.provider : provider;
   useEffect(() => {
@@ -125,8 +100,16 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
     setResumeNote('');
     const player = video.current;
     if (!player) return;
-    if (await party.ready()) return;
+    if (await party.ready()) { recovery.current = null; return; }
     if (video.current !== player) return;
+    const saved = recovery.current;
+    if (saved?.key === requestKey) {
+      recovery.current = null;
+      if (canResume(saved.time, saved.duration, player.duration)) player.currentTime = saved.time;
+      player.playbackRate = saved.rate;
+      if (!saved.paused) void player.play().catch(() => {});
+      return;
+    }
     if (preferences.resumePlayback && progress?.episode === episode) {
       if (canResume(progress.time, progress.duration, player.duration)) player.currentTime = progress.time;
       else if (progress.time > 0 && progress.time < progress.duration * 0.95) setResumeNote('This source has a different runtime. Saved progress was not applied.');
@@ -145,20 +128,24 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
   }
 
   const audioAvailable = Object.fromEntries((['sub', 'dub'] as const).map(value => [value,
-    !localSource && (!!downloads?.downloads.some(job => job.anime.id === anime.id && job.audio === value && job.episodes.some(saved => saved.number === episode && saved.status === 'complete')) || !availability.loading && availableEpisodes(availability.data, value, preferences.providerFallback ? 'auto' : provider).includes(episode)),
+    !localSource && (savedJobs.some(job => job.audio === value && job.episodes.some(saved => saved.number === episode && saved.status === 'complete')) || !downloaded && availableEpisodes(availability.data, value, provider).includes(episode)),
   ])) as Record<AudioPreference, boolean>;
 
-  const findingSource = !source && (downloadsLoading || availability.loading || loading || (playable && !effectivePlayback && !error && !availability.error));
-  const playerError = error || party.error || (!localSource && availability.error ? 'Sources could not be checked. Try another provider.' : '');
+  const findingSource = !source && (downloadsLoading || loading || !error);
+  const playerError = error || party.error;
   function reportError(message: string) {
-    video.current?.pause(); setBuffering(false);
-    if (provider === 'auto' && preferences.providerFallback && !localSource && !downloaded && playback) {
+    const player = video.current;
+    if (player && recovery.current?.key !== requestKey) recovery.current = { key: requestKey, time: player.currentTime, duration: player.duration, paused: player.paused, rate: player.playbackRate };
+    player?.pause(); setBuffering(false);
+    if (!serverId && !localSource && !downloaded && playback) {
       const failureKey = requestKey + source?.url;
       if (failedSource.current === failureKey) return;
       failedSource.current = failureKey;
       save(true);
       setError(''); setPlayback(null); setLoading(true);
-      setRetry({ key: requestKey, after: playback.provider });
+      const excluded = [...new Set([...(retry?.key === requestKey ? retry.excluded : []), ...playback.attempts.flatMap(attempt => attempt.server ? [attempt.provider + ':' + attempt.server] : []), playback.provider + ':' + playback.server.id])];
+      if (excluded.length >= 100 || retry?.key === requestKey && retry.excluded.includes(playback.provider + ':' + playback.server.id)) { setLoading(false); setError(message); return; }
+      setRetry({ key: requestKey, excluded });
     } else setError(message);
   }
   return <>
@@ -180,9 +167,9 @@ export function WatchPlayer({ anime, episode, progress, onProgress }: { anime: A
     <div className="source-controls" aria-label="Playback sources">
       <PlayerChoice<ProviderPreference> label="Provider" disabled={Boolean(localSource || downloaded)} value={provider} onChange={chooseProvider} options={[
         { value: 'auto', label: 'Automatic' },
-        ...preferences.providerOrder.map(id => ({ value: id, label: providerNames[id] + (availability.loading ? ' (Checking...)' : !availableEpisodes(availability.data, audio, id).includes(episode) ? ' (Unavailable)' : ''), icon: providerIcons[id], disabled: !availableEpisodes(availability.data, audio, id).includes(episode) })),
+        ...preferences.providerOrder.map(id => { const unavailable = providerUnavailable(availability.data, episode, 'sub', id) && providerUnavailable(availability.data, episode, 'dub', id); return { value: id, label: providerNames[id] + (!availability.data?.providers.some(entry => entry.provider === id) ? ' (Checking...)' : unavailable ? ' (Unavailable)' : ''), icon: providerIcons[id], disabled: unavailable }; }),
       ]} />
-      <PlayerChoice label="Server" disabled={!servers.length || Boolean(localSource)} value={serverId || playback?.server.id || ''} onChange={value => { save(true); setError(''); setPlayback(null); if (provider === 'auto' && selectedProvider) setProvider(selectedProvider); setServerId(value); }} options={[{ value: '', label: 'Automatic' }, ...servers.map(server => ({ value: server.id, label: server.name }))]} />
+      <PlayerChoice label="Server" disabled={!servers.length || Boolean(localSource)} value={serverId} onChange={value => { save(true); setError(''); setPlayback(null); if (value && provider === 'auto' && selectedProvider) setProvider(selectedProvider); setServerId(value); setRevision(previous => previous + 1); }} options={[{ value: '', label: 'Automatic' }, ...servers.map(server => ({ value: server.id, label: server.name }))]} />
     </div>
 
     </CinemaControls>
