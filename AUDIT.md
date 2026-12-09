@@ -1,3 +1,23 @@
+## Version 0.2.3 tray memory audit
+
+What this change does: Closing the desktop window releases its WebView while the LAN server stays running when Keep running is enabled. Opening the executable again restores the existing app instead of starting a second server.
+
+Reviewed the desktop lifecycle, tray callers, server ownership, media cleanup, navigation restrictions, single-instance plugin and release paths. Assumed one Windows desktop host with a small number of trusted LAN clients.
+
+Should fix, resolved:
+
+1. **Release notes described an older release** (.github/workflows/release.yml and scripts/release-manifest.mjs).
+   - What this is: These files supply the release description and installed-client update notes.
+   - Problem: Both still described Discord and player changes, so v0.2.3 would advertise the wrong changes.
+   - Fix: Replace both descriptions with the tray memory and executable reopening changes. Bump all version metadata to 0.2.3.
+   - If we skip it: Users cannot identify what the update changes.
+
+Validation: Three Rust tests passed, including window-close versus explicit quit/restart behavior. App/API tests: 253 passed and two opt-in tests skipped. Seven relay tests passed. Frontend production build, Discord SDK self-test and rebuilt sidecar smoke test passed.
+
+Verdict: Ship.
+
+Not checked: live desktop tray/reopen interactions, measured WebView2 memory reduction, interactive installer and installed-client upgrade. Reopening loads a fresh UI.
+
 ## Version 0.1.21 hotfix audit
 
 What this change does: Prevents shared settings updates from unloading and restarting active playback. Restores a bounded HLS back buffer and releases media after fatal stream errors.

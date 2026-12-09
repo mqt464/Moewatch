@@ -37,7 +37,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Moewatch v__VERSION__
-          releaseBody: 'Standard Discord presence by default with opt-in watch parties. Refined audio settings, player menus, and button feedback. Windows x64 installer below. Updates require an explicit install click in Settings.'
+          releaseBody: 'Closing to the system tray releases the desktop WebView while keeping the LAN server running. Launching Moewatch again restores the existing app. Windows x64 installer below. Updates require an explicit install click in Settings.'
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

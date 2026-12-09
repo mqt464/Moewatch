@@ -15,10 +15,24 @@ impl Drop for Server {
 impl tauri::Resource for Server {
  fn close(self: Arc<Self>) { self.stop(); }
 }
+struct ServerPort(u16);
+fn create_main(app: &tauri::AppHandle) -> tauri::Result<tauri::WebviewWindow> {
+ let port = app.state::<ServerPort>().0;
+ WebviewWindowBuilder::new(app, "main", WebviewUrl::External(format!("http://127.0.0.1:{port}").parse().expect("Valid loopback URL")))
+  .title("Moewatch").inner_size(1360.0, 900.0).min_inner_size(800.0, 600.0)
+  .on_navigation(move |url| url.host_str() == Some("127.0.0.1") && url.port() == Some(port))
+  .build()
+}
 fn show_main(app: &tauri::AppHandle) {
- if let Some(window) = app.get_webview_window("main") {
+ match app.get_webview_window("main").map(Ok).unwrap_or_else(|| create_main(app)) {
+  Ok(window) => {
   let _ = window.show(); let _ = window.unminimize(); let _ = window.set_focus();
+  }
+  Err(error) => eprintln!("Unable to open Moewatch: {error}"),
  }
+}
+fn stay_in_tray(code: Option<i32>, keep_running: bool) -> bool {
+ code.is_none() && keep_running
 }
 fn keep_running(app: &tauri::AppHandle) -> bool {
  app.path().app_data_dir().ok()
@@ -29,6 +43,12 @@ fn keep_running(app: &tauri::AppHandle) -> bool {
 }
 fn main() {
  let app = tauri::Builder::default()
+  .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+   let handle = app.clone();
+   if let Err(error) = app.run_on_main_thread(move || show_main(&handle)) {
+    eprintln!("Unable to restore Moewatch: {error}");
+   }
+  }))
   .manage(media::MediaControl::new())
   .invoke_handler(tauri::generate_handler![media::set_media_playing])
   .plugin(tauri_plugin_shell::init())
@@ -60,10 +80,8 @@ fn main() {
     std::thread::sleep(Duration::from_millis(50));
    }
    if !ready { return Err("Moewatch server did not start".into()); }
-   WebviewWindowBuilder::new(app, "main", WebviewUrl::External(format!("http://{address}").parse()?))
-    .title("Moewatch").inner_size(1360.0, 900.0).min_inner_size(800.0, 600.0)
-    .on_navigation(move |url| url.host_str() == Some("127.0.0.1") && url.port() == Some(port))
-    .build()?;
+   app.manage(ServerPort(port));
+   create_main(app.handle())?;
    let show = MenuItem::with_id(app, "show", "Open Moewatch", true, None::<&str>)?;
    let quit = MenuItem::with_id(app, "quit", "Quit Moewatch", true, None::<&str>)?;
    let menu = Menu::with_items(app, &[&show, &quit])?;
@@ -85,15 +103,33 @@ fn main() {
   })
   .on_window_event(|window, event| {
    if window.label() == "main" {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-     if keep_running(window.app_handle()) {
-      if window.hide().is_ok() { api.prevent_close(); }
-     }
+    if let WindowEvent::Destroyed = event {
+     let _ = window.state::<media::MediaControl>().set_playing(false);
     }
    }
   }).build(tauri::generate_context!()).expect("Unable to start Moewatch");
- app.run(|app, event| { if let tauri::RunEvent::Exit = event {
+ app.run(|app, event| { match event {
+  tauri::RunEvent::ExitRequested { code, api, .. } => {
+   // Close the WebView to release its memory; only the server stays in the tray.
+   if stay_in_tray(code, keep_running(app)) { api.prevent_exit(); }
+  }
+  tauri::RunEvent::Exit => {
   if let Some(media) = app.try_state::<media::MediaControl>() { let _ = media.set_playing(false); }
   if let Some(server) = app.try_state::<Server>() { server.stop(); }
+  }
+  _ => {}
  }});
+}
+
+#[cfg(test)]
+mod tests {
+ use super::stay_in_tray;
+
+ #[test]
+ fn only_window_close_with_server_enabled_stays_in_tray() {
+  assert!(stay_in_tray(None, true));
+  assert!(!stay_in_tray(None, false));
+  assert!(!stay_in_tray(Some(0), true));
+  assert!(!stay_in_tray(Some(i32::MAX), true));
+ }
 }
