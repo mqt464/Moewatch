@@ -117,7 +117,7 @@ export function createApiHandler(options: AppOptions = {}) {
   const media = createMediaProxy();
   const thumbnailCache = new TtlCache<string | null>(512, 5 * 60_000);
   const account = new AccountService();
-  const skipTimes = createSkipService();
+  const skipTimes = createSkipService(fetch, id => identities.get(id)?.malId);
   const discord = createDiscordPresence();
   const discordParty = options.discordParty === false ? undefined : options.discordParty ?? createNativeDiscordParty();
   const party = createWatchparty(discordParty);

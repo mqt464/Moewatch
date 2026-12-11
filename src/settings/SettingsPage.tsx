@@ -1,3 +1,4 @@
+import { notifyError } from '../notifications';
 import { isTauri } from '@tauri-apps/api/core';
 import { AccessibilitySettings, AppearanceSettings, DataSettings, Diagnostics, SubtitleSettings } from './ExtraSettings';
 import { SharedAccess } from './SharedAccess';
@@ -29,9 +30,14 @@ const pages = [
 
 function AccountSettings() {
   const { user, configured, loading, error, syncing, lastSynced, signingIn, cancelLogin, login, logout, sync } = useAccount();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  useEffect(() => {
+    if (params.get('result') !== 'error') return;
+    notifyError(null, 'AniList sign-in failed or was cancelled. Try again.', { label: 'Retry', onClick: () => login() });
+    setParams(current => { const next = new URLSearchParams(current); next.delete('result'); return next; }, { replace: true });
+  }, [params, setParams]);
   const [action, setAction] = useState<'sync' | 'logout' | null>(null);
-  const syncError = user && action !== 'logout' ? error : '';
+  const syncError = user ? error : '';
   return <>
     <SettingsCard>
       <SettingRow title={<span className="settings-account"><span className="settings-avatar">{user?.avatar ? <img src={user.avatar} alt="" onError={event => { event.currentTarget.style.display = 'none'; }} /> : <UserRound size={24} aria-hidden="true" />}</span><span><span>{user ? user.name : 'AniList'}</span>{user && <span className="settings-account-service">AniList</span>}</span></span>}>
@@ -40,7 +46,7 @@ function AccountSettings() {
       {user && <SettingRow title="Sync AniList" description={lastSynced && action !== 'sync' ? `Last synced ${new Date(lastSynced).toLocaleString()}` : undefined} feedback={syncing ? { kind: 'pending', message: 'Syncing…' } : syncError ? { kind: 'error', message: syncError } : action === 'sync' && lastSynced ? { kind: 'success', message: 'Synced just now.' } : undefined}><SettingsButton disabled={loading || syncing} aria-busy={syncing} onClick={() => { setAction('sync'); void sync(); }}><RefreshCw size={15} aria-hidden="true" />{syncing ? 'Syncing…' : syncError ? 'Retry' : action === 'sync' && lastSynced ? 'Synced' : 'Sync now'}</SettingsButton></SettingRow>}
     </SettingsCard>
     {!loading && configured === false && <SettingsNotice error>AniList sign-in is not configured on this server.</SettingsNotice>}
-    {params.get('result') === 'error' && <SettingsNotice error>AniList sign-in failed or was cancelled. Try again.</SettingsNotice>}
+
     {error && !syncError && <SettingsNotice error>{error}</SettingsNotice>}
   </>;
 }

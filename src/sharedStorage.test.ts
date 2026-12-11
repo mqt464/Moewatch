@@ -29,7 +29,9 @@ test('shared settings preserve device audio on startup and polling and exclude i
  });
  mocks.method(globalThis, 'fetch', async (_url: string | URL | Request, options?: RequestInit) => {
   if (options?.method === 'PUT') uploads.push(JSON.parse(String(options.body)));
-  return new Response(JSON.stringify({ [preferencesKey]: remote }), { headers: { 'Content-Type': 'application/json' } });
+  const etag = '"' + Buffer.from(remote).toString('base64') + '"';
+  if (new Headers(options?.headers).get('If-None-Match') === etag) return new Response(null, { status: 304 });
+  return new Response(JSON.stringify({ [preferencesKey]: remote }), { headers: { 'Content-Type': 'application/json', ETag: etag } });
  });
  try {
   await connectSharedStorage();
@@ -47,6 +49,60 @@ test('shared settings preserve device audio on startup and polling and exclude i
   await poll!();
   assert.deepEqual(JSON.parse(storage.getItem(preferencesKey)!), { showYears: false, volume: 1, muted: false }, 'a new device uses its own audio defaults');
  } finally { mocks.restoreAll(); for (const [key, descriptor] of originals) { if (descriptor) Object.defineProperty(globalThis, key, descriptor); else Reflect.deleteProperty(globalThis, key); } }
+});
+
+test('a stalled upload keeps only the latest value and failed uploads retry without overlapping polls', async () => {
+ class MemoryStorage {
+  values = new Map<string, string>();
+  getItem(key: string) { return this.values.get(key) ?? null; }
+  setItem(key: string, value: string) { this.values.set(key, value); }
+ }
+ const storage = new MemoryStorage();
+ let poll: () => Promise<void> = async () => {};
+ let release: () => void = () => {};
+ let fail = true;
+ const uploads: string[] = [];
+ const originals = new Map<string, PropertyDescriptor | undefined>();
+ const replacements = {
+  Storage: MemoryStorage, localStorage: storage, location: { hostname: 'device.local' },
+  window: { setInterval(callback: typeof poll) { poll = callback; }, dispatchEvent() {} },
+  fetch: async (_url: unknown, options?: RequestInit) => {
+   if (options?.method === 'PUT') {
+    assert.ok(options.signal, 'uploads must have a deadline');
+    uploads.push(JSON.parse(String(options.body)).value);
+    if (uploads.length === 1) await new Promise<void>(done => { release = done; });
+    if (fail) throw new Error('offline');
+   }
+   return Response.json({});
+  },
+ };
+ for (const [key, value] of Object.entries(replacements)) {
+  originals.set(key, Object.getOwnPropertyDescriptor(globalThis, key));
+  Object.defineProperty(globalThis, key, { value, configurable: true, writable: true });
+ }
+ try {
+  await connectSharedStorage();
+  const key = 'moewatch-library-v1';
+  storage.setItem(key, 'first');
+  await new Promise(done => setImmediate(done));
+  for (let i = 0; i < 100; i++) storage.setItem(key, String(i));
+  const waiting = poll();
+  await poll();
+  assert.deepEqual(uploads, ['first']);
+  release();
+  await waiting;
+  assert.deepEqual(uploads, ['first', '99']);
+  fail = false;
+  await poll();
+  assert.deepEqual(uploads, ['first', '99', '99']);
+  await poll();
+  assert.equal(uploads.length, 3, 'successful retry clears the pending value');
+ } finally {
+  for (const [key, descriptor] of originals) {
+   if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+   else Reflect.deleteProperty(globalThis, key);
+  }
+ }
 });
 
 

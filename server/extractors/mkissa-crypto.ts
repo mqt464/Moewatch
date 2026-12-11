@@ -2,15 +2,15 @@ import { createCipheriv, createDecipheriv, createHash, createHmac } from 'node:c
 import { ApiError } from '../infrastructure/errors';
 import { record } from '../providers/common';
 
-// Public build-193 client constants recovered from CkL4bHwD.js, not user credentials.
-export const mkissaBuild = '193';
+// Public build-194 client constants from _fndRr3w.js, not user credentials.
+export const mkissaBuild = '194';
 export const mkissaEpochMs = 315_360_000_000;
-const mask = Buffer.from('nBKBEWrlVikc0SV8gUw5hWidhrgmx1tiXLFUQnDKUXI=', 'base64');
+const mask = Buffer.from([191, 54, 22, 152, 166, 209, 100, 82, 196, 94, 66, 117, 162, 7, 252, 244, 204, 166, 125, 209, 177, 180, 202, 57, 124, 221, 94, 83, 117, 221, 244, 0]);
 const fail = () => new ApiError('UPSTREAM_ERROR', 'Invalid MKissa encrypted response', 502, 'mkissa');
 
 export function mkissaBootstrapProof(epoch: number): string {
-  const key = createHmac('sha256', mask).update(`ueQcEF8Ty:${mkissaBuild}`).digest();
-  return createHmac('sha256', key).update(`k7:${mkissaBuild}:youtu-chan.com:mirror:${epoch}`).digest('hex');
+  const key = createHmac('sha256', mask).update(`5QBMvTG:${mkissaBuild}`).digest();
+  return createHmac('sha256', key).update(`k7/mkissa/${epoch}/${mkissaBuild}/mkissa.to`).digest('hex');
 }
 
 export function decodeMkissaBootstrap(value: unknown, epoch: number, now = Date.now()) {

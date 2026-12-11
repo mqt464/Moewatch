@@ -1,3 +1,4 @@
+import { TextMotion } from './TextMotion';
 import { RatingBadge, PopularityBadge, EpisodesBadge, YearBadge } from './HeroMetadata';
 import { AnimeTitle } from './AnimeTitle';
 import { useMemo, useState } from 'react';
@@ -30,8 +31,8 @@ export function ContinueCard({ anime, progress: saved }: { anime: Anime; progres
         </div></div>
         <div className="poster-playback">
           <div className="continue-playback-meta">
-            <span className="poster-episode">Episode {progress.episode}</span>
-            {progress.time > 0 && progress.time < progress.duration && <span className="continue-remaining">{minutes} {minutes === 1 ? 'minute' : 'minutes'} left</span>}
+            <span className="poster-episode"><TextMotion kind="number">{`Episode ${progress.episode}`}</TextMotion></span>
+            {progress.time > 0 && progress.time < progress.duration && <span className="continue-remaining"><TextMotion kind="number">{`${minutes} ${minutes === 1 ? 'minute' : 'minutes'} left`}</TextMotion></span>}
           </div>
           <span className="progress-track" role="progressbar" aria-label={details.title + ' episode progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}><span style={{ transform: `scaleX(${percent / 100})` }} /></span>
         </div>

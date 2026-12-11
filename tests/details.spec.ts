@@ -131,7 +131,7 @@ for (const touch of [false, true]) test.describe('episode range controls, touch:
     const trigger = page.getByRole('button', { name: /^Episode range:/ });
     const popup = page.getByRole('dialog', { name: 'Choose episode range' });
     await expect(previous).toBeDisabled();
-    await expect(trigger).toHaveText('1–24');
+    await expect(trigger).toHaveAccessibleName('Episode range: ' + '1–24');
     await next.click();
     await expect(page.locator('.episode-row').first()).toHaveAttribute('href', '/watch/154587/25');
     await trigger.click();

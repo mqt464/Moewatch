@@ -1,3 +1,6 @@
+import { AppToaster } from './AppToaster';
+import { useActionNotification } from './notifications';
+import { TextMotion } from './TextMotion';
 import { episodeThumbnailUrl } from './episodeThumbnail';
 import { EpisodeRange } from './EpisodeRange';
 import { CalendarPage } from './CalendarPage';
@@ -11,7 +14,7 @@ import { moveHomeRow, type HomeRowId } from './homeLayout';
 import { preferencesKey } from './preferences';
 import { Discussions } from './Discussions';
 import { apiRequest } from './api';
-import { keyboardInput, usePresence } from './motion';
+import { keyboardInput } from './motion';
 import { SeriesFacts } from './SeriesFacts';
 import './pwa';
 import { connectExternalLinks } from './externalLinks';
@@ -23,7 +26,7 @@ import { DocumentScrollbar } from './DocumentScrollbar';
 import React, { Component, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, NavLink, Outlet, useLocation, useNavigate, useViewTransitionState, useParams, useSearchParams } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Info, Play, Search, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Info, Play, Search } from 'lucide-react';
 import { Skeleton, SkeletonBox, SkulletProvider } from 'skullet/react';
 import { cachedAnime, curated, fetchAnime, fetchCatalog, type Anime } from './catalog';
 import { heroFraming } from './artwork';
@@ -63,7 +66,7 @@ function Artwork({ src, alt = '', className = '', eager = false, fallback }: { s
   useEffect(() => { revealImage(); }, [src]);
   const failed = failedSource === src || !src;
   const loading = !failed && loadedSource !== src;
-  return <div className={`artwork-frame ${className ? `${className}-frame` : ''}`} aria-busy={loading || undefined}>{failed ? fallback ?? <span className="art-fallback" role="img" aria-label={alt || 'Artwork unavailable'}></span> : <img key={src} draggable={false} ref={image} className={`artwork ${loadedSource === src ? 'is-ready' : 'is-loading'} ${className}`} src={src} alt={alt} width={600} height={900} fetchPriority={eager ? 'high' : undefined} loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={revealImage} onError={() => setFailedSource(src)} />}{loading && <SkeletonBox className="artwork-loading" width="100%" height="100%" radius="inherit" />}</div>;
+  return <div skullet-block="" skullet-ignore={className === 'hero-art' || className === 'detail-mobile-art' ? '' : undefined} className={`artwork-frame ${className ? `${className}-frame` : ''}`} aria-busy={loading || undefined}>{failed ? fallback ?? <span className="art-fallback" role="img" aria-label={alt || 'Artwork unavailable'}></span> : <img key={src} draggable={false} ref={image} className={`artwork ${loadedSource === src ? 'is-ready' : 'is-loading'} ${className}`} src={src} alt={alt} width={600} height={900} fetchPriority={eager ? 'high' : undefined} loading={eager ? 'eager' : 'lazy'} decoding="async" onLoad={revealImage} onError={() => setFailedSource(src)} />}{loading && <SkeletonBox className="artwork-loading" width="100%" height="100%" radius="inherit" />}</div>;
 }
 
 const browseMemory = { query: '', draft: '' };
@@ -208,8 +211,8 @@ function Home() {
   const { preferences, update } = usePreferences();
   const [editing, setEditing] = useState(location.state?.editHome === true);
   const [draft, setDraft] = useState(preferences.homeLayout);
-  const [saveError, setSaveError] = useState('');
   const [announcement, setAnnouncement] = useState('');
+  const layoutNotification = useActionNotification('home-layout', () => finish(true));
   const layout = editing ? draft : preferences.homeLayout;
   useEffect(() => {
     if (location.state?.editHome) {
@@ -226,11 +229,11 @@ function Home() {
   function finish(save: boolean) {
     if (save) {
       try { localStorage.setItem(preferencesKey, JSON.stringify({ ...preferences, homeLayout: draft })); }
-      catch { setSaveError('Layout could not be saved. Try again.'); return; }
+      catch { layoutNotification.fail(null, 'Layout could not be saved. Try again.'); return; }
       update({ homeLayout: draft });
     }
-    setSaveError('');
     setEditing(false);
+    layoutNotification.clear();
   }
   const [featured, setFeatured] = useState(featuredHero.current);
   const { library } = useLibrary();
@@ -273,10 +276,10 @@ function Home() {
     {(!layout.hero || editing) && <h1 className="sr-only">{editing ? 'Edit homepage' : 'Discover'}</h1>}
     {layout.hero && <Skeleton id="home-hero" data={featured} sample={curated[0]} label="Loading featured anime">{featured =>
     <div className="home-hero" style={heroFraming(featured.id)}>
-    <div className="hero-ambience" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(featured.banner || featured.cover)})` }} />
+    <div className="hero-ambience" skullet-ignore="" aria-hidden="true" style={{ backgroundImage: `url(${JSON.stringify(featured.banner || featured.cover)})` }} />
     <section className="hero" aria-label="Featured anime" style={heroFraming(featured.id)}>
       <Artwork className="hero-art" src={featured.banner || featured.cover} eager />
-      <div className="hero-shade" />
+      <div className="hero-shade" skullet-ignore="" />
       <div className="hero-content">
         <h1><AnimeTitle anime={featured} /></h1>
         <HeroMetadata anime={featured} />
@@ -293,7 +296,7 @@ function Home() {
     <div className={"content-wrap home-content" + (editing ? " home-editing" : "")}>
       {offline && <div className="notice" role="status"><Info aria-hidden="true" size={17} /><p>AniList updates unavailable. Showing cached titles where needed.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
       {layout.order.map(id => editing ? <EditableHomeRow key={id} id={id} layout={layout} change={setDraft} move={moveRow}>{renderRow(id)}</EditableHomeRow> : !layout.hidden.includes(id) && <React.Fragment key={id}>{renderRow(id)}</React.Fragment>)}
-      {editing && <><span className="sr-only" role="status">{announcement}</span><HomeEditingBar layout={draft} change={setDraft} save={() => finish(true)} cancel={() => finish(false)} error={saveError} /></>}
+      {editing && <><span className="sr-only" role="status">{announcement}</span><HomeEditingBar layout={draft} change={setDraft} save={() => finish(true)} cancel={() => finish(false)} /></>}
     </div>
   </>;
 }
@@ -345,7 +348,7 @@ function Browse() {
     <div className="browse-layout">
 
       <section className="browse-catalog" aria-label="Anime results">
-        <div className="results-heading"><h1 aria-live="polite">{resultQuery?.search ? `${items.length} Results for "${resultQuery.search}"` : resultQuery?.genre || 'Browse anime'}</h1><span className="sr-only" role="status">{pending ? 'Loading…' : ''}</span></div><div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
+        <div className="results-heading"><h1 aria-live="polite"><TextMotion>{resultQuery?.search ? `${items.length} Results for "${resultQuery.search}"` : resultQuery?.genre || 'Browse anime'}</TextMotion></h1><span className="sr-only" role="status">{pending ? 'Loading…' : ''}</span></div><div className="search-results" aria-busy={pending}><Skeleton id="browse-results" data={items.length || !pending ? items : null} sample={curated.slice(0, 6)} loading={pending && !resultQuery} label="Loading anime">{results => results.length ? <div className="poster-grid">{results.map(anime => <Poster key={anime.id} anime={anime} showBadges />)}</div> : <Empty title="No results" action="Reset filters" to="/browse" />}</Skeleton></div>{offline && <div className="notice" role="status"><Info aria-hidden="true" size={18} /><p>AniList unavailable. Showing cached titles.</p><button onClick={() => setRetry(value => value + 1)}>Retry</button></div>}
       </section>
     </div>
   </div>;
@@ -434,7 +437,7 @@ function SeriesContent({ anime }: { anime: Anime }) {
     link?.scrollIntoView({ block: 'nearest' });
     setJumpEpisode(null);
   }, [jumpEpisode, episodePage, anime.id]);
-  return <><section className="detail-hero" data-player-return={returningToSeries || undefined} style={heroFraming(anime.id)}><Artwork className="hero-art" src={anime.banner || anime.cover} eager /><Artwork className="detail-mobile-art" src={anime.cover} eager /><div className="hero-shade" /><div className="content-wrap detail-heading"><h1><AnimeTitle anime={anime} /></h1><SeriesMetadata anime={anime} /><HeroMetadata anime={anime} detailed /></div></section><div className="content-wrap detail-content"><div className="hero-actions detail-actions"><Link className="button primary" to={`/watch/${anime.id}/${progress?.episode || streamingEpisodes[0] || 1}`}><Play aria-hidden="true" size={17} fill="currentColor" />{progress ? `Resume episode ${progress.episode}` : `Watch episode ${streamingEpisodes[0] || 1}`}</Link><ListStatus anime={anime} /><FavouriteButton mediaId={anime.id} /><DownloadButton anime={anime} /></div><button className="series-details-toggle" aria-expanded={detailsExpanded} aria-controls="series-facts" onClick={() => setDetailsExpanded(!detailsExpanded)}>Synopsis<ChevronRight aria-hidden="true" size={16} /></button><SeriesFacts expanded={detailsExpanded} synopsisExpanded={synopsisExpanded}><div><p id="series-synopsis" className="synopsis-copy expanded">{!synopsisExpanded && anime.description.length > 240 ? anime.description.slice(0, 240).replace(/\s+\S*$/, '') + '\u2026' : anime.description || 'Synopsis unavailable.'}</p>{anime.description.length > 240 && <button className="synopsis-toggle" aria-expanded={synopsisExpanded} aria-controls="series-synopsis" onClick={() => setSynopsisExpanded(!synopsisExpanded)}>{synopsisExpanded ? 'Show less' : 'Show more'}</button>}</div></SeriesFacts><div className="detail-tabs" role="tablist" aria-label="Series information">{['Episodes', 'Characters', 'Related', 'Discussions'].map(value => <button role="tab" key={value} id={`tab-${value}`} aria-selected={tab === value} aria-controls="series-panel" tabIndex={tab === value ? 0 : -1} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); const tabs = ['Episodes', 'Characters', 'Related', 'Discussions']; const next = tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : 3)) % 4]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); } }} onClick={() => setTab(value)}>{value}{value === 'Episodes' && count ? <span>{count}</span> : null}</button>)}</div><section id="series-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="series-panel">{tab === 'Episodes' ? <>{count > 24 && <EpisodeRange key={anime.id} episodes={episodeNumbers} page={selectedEpisodePage} change={setEpisodePage} jump={episode => { setEpisodePage(Math.floor(episodeNumbers.indexOf(episode) / 24)); setJumpEpisode(episode); }} />}{count ? <div className="episodes-grid">{episodeNumbers.slice(selectedEpisodePage * 24, (selectedEpisodePage + 1) * 24).map(episode => {
+  return <><section className="detail-hero" data-player-return={returningToSeries || undefined} style={heroFraming(anime.id)}><Artwork className="hero-art" src={anime.banner || anime.cover} eager /><Artwork className="detail-mobile-art" src={anime.cover} eager /><div className="hero-shade" skullet-ignore="" /><div className="content-wrap detail-heading"><h1><AnimeTitle anime={anime} /></h1><SeriesMetadata anime={anime} /><HeroMetadata anime={anime} detailed /></div></section><div className="content-wrap detail-content"><div className="hero-actions detail-actions"><Link className="button primary" to={`/watch/${anime.id}/${progress?.episode || streamingEpisodes[0] || 1}`}><Play aria-hidden="true" size={17} fill="currentColor" /><TextMotion kind="action">{progress ? `Resume episode ${progress.episode}` : `Watch episode ${streamingEpisodes[0] || 1}`}</TextMotion></Link><ListStatus anime={anime} /><FavouriteButton mediaId={anime.id} /><DownloadButton anime={anime} /></div><button className="series-details-toggle" aria-expanded={detailsExpanded} aria-controls="series-facts" onClick={() => setDetailsExpanded(!detailsExpanded)}>Synopsis<ChevronRight aria-hidden="true" size={16} /></button><SeriesFacts expanded={detailsExpanded} synopsisExpanded={synopsisExpanded}><div><p id="series-synopsis" className="synopsis-copy expanded">{!synopsisExpanded && anime.description.length > 240 ? anime.description.slice(0, 240).replace(/\s+\S*$/, '') + '\u2026' : anime.description || 'Synopsis unavailable.'}</p>{anime.description.length > 240 && <button className="synopsis-toggle" aria-expanded={synopsisExpanded} aria-controls="series-synopsis" onClick={() => setSynopsisExpanded(!synopsisExpanded)}><TextMotion>{synopsisExpanded ? 'Show less' : 'Show more'}</TextMotion></button>}</div></SeriesFacts><div className="detail-tabs" role="tablist" aria-label="Series information">{['Episodes', 'Characters', 'Related', 'Discussions'].map(value => <button role="tab" key={value} id={`tab-${value}`} aria-selected={tab === value} aria-controls="series-panel" tabIndex={tab === value ? 0 : -1} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); const tabs = ['Episodes', 'Characters', 'Related', 'Discussions']; const next = tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : 3)) % 4]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); } }} onClick={() => setTab(value)}>{value}{value === 'Episodes' && count ? <span>{count}</span> : null}</button>)}</div><section id="series-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="series-panel">{tab === 'Episodes' ? <>{count > 24 && <EpisodeRange key={anime.id} episodes={episodeNumbers} page={selectedEpisodePage} change={setEpisodePage} jump={episode => { setEpisodePage(Math.floor(episodeNumbers.indexOf(episode) / 24)); setJumpEpisode(episode); }} />}{count ? <div className="episodes-grid">{episodeNumbers.slice(selectedEpisodePage * 24, (selectedEpisodePage + 1) * 24).map(episode => {
   const artwork = anime.episodeArtwork?.find(item => item.number === episode);
   const current = progress?.episode === episode;
   const percent = progress && episode < progress.episode ? 100 : current ? Math.min(100, Math.max(0, progress.time / progress.duration * 100)) : 0;
@@ -461,7 +464,7 @@ function WatchContent({ anime }: { anime: Anime }) {
   const { library, update } = useLibrary();
   const episode = episodeNumber(episodeParam, null);
   const progress = library.progress.find(item => item.anime.id === anime.id && item.episode === episode);
-  return <div className="watch-content" aria-label="Episode player"><WatchPlayer key={`${anime.id}:${episode}`} anime={anime} episode={episode} progress={progress} onProgress={update} /></div>;
+  return <div className="watch-content" skullet-block="" aria-label="Episode player"><WatchPlayer key={`${anime.id}:${episode}`} anime={anime} episode={episode} progress={progress} onProgress={update} /></div>;
 }
 
 function Empty({ title, action, to }: { title: string; action: string; to: string }) {
@@ -483,20 +486,10 @@ function ErrorPage({ title = 'Page not found', text, retry }: { title?: string; 
 
 function App() {
   const { preferences } = usePreferences();
-  const { user, library, toggle, update, storageError } = useAccount();
-  const [removed, setRemoved] = useState<Anime | null>(null);
-  const { mounted: toastMounted, ...toastPresence } = usePresence(Boolean(removed), false);
-  const previousLibrary = useRef({ userId: user?.id, saved: library.saved });
-  useEffect(() => {
-    const previous = previousLibrary.current;
-    previousLibrary.current = { userId: user?.id, saved: library.saved };
-    if (previous.userId !== user?.id) { setRemoved(null); return; }
-    const removal = previous.saved.find(anime => !library.saved.some(item => item.id === anime.id));
-    if (removal) setRemoved(removal);
-  }, [library.saved, user?.id]);
+  const { library, toggle, update, storageError } = useAccount();
   const location = useLocation();
   useLayoutEffect(() => { window.scrollTo({ top: 0 }); const main = document.getElementById('main'); main?.focus({ preventScroll: true }); }, [location.pathname]);
-  return <SkulletProvider mode="dark" theme={{ dark: { base: '#211b21', highlight: '#3b2d37' }, animation: preferences.reduceMotion ? 'none' : 'shimmer' }} reveal={{ hold: 0, duration: preferences.reduceMotion ? 0 : 160 }}><LibraryContext.Provider value={{ library, toggle: anime => { setRemoved(library.saved.some(item => item.id === anime.id) ? anime : null); toggle(anime); }, update }}>{!location.pathname.startsWith('/watch/') && <Header />}<main id="main" className={location.pathname.startsWith('/watch/') ? 'watch-main' : undefined} tabIndex={-1}><div className="page-scene" key={location.pathname.startsWith('/watch/') ? '/watch' : location.pathname}><Outlet /></div>{!location.pathname.startsWith('/watch/') && <DocumentScrollbar />}</main>{storageError && <div className="storage-warning" role="status">Browser storage is unavailable. Your list and history won’t survive a refresh.</div>}{toastMounted && <div {...toastPresence} className="undo-toast" role="status"><span>Removed from My List</span><button onClick={() => { if (removed && !library.saved.some(item => item.id === removed.id)) toggle(removed); setRemoved(null); }}>Undo</button><button className="icon-button" aria-label="Dismiss notification" onClick={() => setRemoved(null)}><X aria-hidden="true" size={16} /></button></div>}</LibraryContext.Provider></SkulletProvider>;
+  return <SkulletProvider mode="dark" theme={{ dark: { base: '#211b21', highlight: '#3b2d37' }, animation: preferences.reduceMotion ? 'none' : 'shimmer' }} reveal={{ hold: 0, duration: preferences.reduceMotion ? 0 : 160 }}><LibraryContext.Provider value={{ library, toggle, update }}>{!location.pathname.startsWith('/watch/') && <Header />}<main id="main" className={location.pathname.startsWith('/watch/') ? 'watch-main' : undefined} tabIndex={-1}><div className="page-scene" key={location.pathname.startsWith('/watch/') ? '/watch' : location.pathname}><Outlet /></div>{!location.pathname.startsWith('/watch/') && <DocumentScrollbar />}</main>{storageError && <div className="storage-warning" role="status">Browser storage is unavailable. Your list and history won’t survive a refresh.</div>}</LibraryContext.Provider></SkulletProvider>;
 }
 
 class ErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
@@ -517,4 +510,4 @@ const router = createBrowserRouter([{ element: <WatchpartyProvider><App /></Watc
   { path: '/watch/:id/:episode', element: <Watch /> },
   { path: '*', element: <><title>Page not found — Moewatch</title><ErrorPage /></> },
 ] }]);
-void connectSharedStorage().catch(() => {}).finally(() => createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><PreferencesProvider><AccountProvider><DownloadsProvider><RouterProvider router={router} /><ScrollFades /></DownloadsProvider></AccountProvider></PreferencesProvider></ErrorBoundary></React.StrictMode>));
+void connectSharedStorage().catch(() => {}).finally(() => createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><PreferencesProvider><AccountProvider><DownloadsProvider><RouterProvider router={router} /><AppToaster /><ScrollFades /></DownloadsProvider></AccountProvider></PreferencesProvider></ErrorBoundary></React.StrictMode>));

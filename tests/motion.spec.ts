@@ -46,18 +46,16 @@ test('mobile facts reverse, stay inert collapsed and restore desktop geometry', 
  await page.setViewportSize({ width: 1440, height: 1000 }); await expect(facts).not.toHaveAttribute('inert', '');
  expect((await facts.boundingBox())!.height).toBeGreaterThan(0);
 });
-test('removal toast supports Undo and replacement during exit', async ({ page }) => {
- await page.addInitScript(titles => localStorage.setItem('moewatch-library-v1', JSON.stringify({ saved: titles, progress: [] })), curated.slice(0, 2));
+test('list removal persists without an Undo notification', async ({ page }) => {
+ await page.addInitScript(titles => {
+  if (!localStorage.getItem('moewatch-library-v1')) localStorage.setItem('moewatch-library-v1', JSON.stringify({ saved: titles, progress: [] }));
+ }, curated.slice(0, 2));
  await page.goto('/list');
  await selectChoice(page.getByRole('combobox', { name: 'List status for ' + curated[0].title, exact: true }), '');
- const toast = page.locator('.undo-toast'); await expect(toast).toHaveAttribute('data-open', 'true');
- await toast.getByRole('button', { name: 'Undo', exact: true }).click();
- await expect(page.locator('.saved-poster')).toHaveCount(2);
- await expect(toast).toHaveAttribute('inert', '');
- await selectChoice(page.getByRole('combobox', { name: 'List status for ' + curated[1].title, exact: true }), '');
- await expect(toast).toHaveAttribute('data-open', 'true');
- await toast.getByRole('button', { name: 'Undo', exact: true }).click(); await expect(page.locator('.saved-poster')).toHaveCount(2);
- await expect(toast).toHaveCount(0);
+ await expect(page.locator('.saved-poster')).toHaveCount(1);
+ await expect(page.getByText('Removed from My List', { exact: true })).toHaveCount(0);
+ await page.reload();
+ await expect(page.locator('.saved-poster')).toHaveCount(1);
 });
 
 test('keyboard navigation stays instant after pointer interaction', async ({ page }) => {

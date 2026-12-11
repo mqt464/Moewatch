@@ -1,3 +1,4 @@
+import { TextMotion } from './TextMotion';
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent } from 'react';
 import { Check, ChevronDown } from 'lucide-react';
 import { keyboardInput } from './motion';
@@ -91,7 +92,7 @@ export function ChoiceSelect({ value, multiple, options, placeholder, variant, o
           menu.current?.showPopover();
         } else if (open) keyDown(event);
       }}>
-      <span className="choice-trigger-value">{label}</span>
+      <span className="choice-trigger-value"><TextMotion kind={typeof label === 'string' && /\d/.test(label) ? 'number' : 'label'}>{label}</TextMotion></span>
       {variant === 'status' ? <span className="list-status-arrow"><ChevronDown size={16} aria-hidden="true" /></span> : <ChevronDown size={14} aria-hidden="true" />}
     </button>
     <div ref={menu} id={menuId} className="choice-menu" popover="auto" role="listbox" aria-multiselectable={multiple || undefined} aria-labelledby={id}

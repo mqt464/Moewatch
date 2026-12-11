@@ -2,6 +2,8 @@ export class TtlCache<T> {
   private entries = new Map<string, { value: T; expires: number }>();
   constructor(private limit: number, private ttlMs: number) {}
 
+  delete(key: string): void { this.entries.delete(key); }
+
   get(key: string): T | undefined {
     const entry = this.entries.get(key);
     if (!entry) return undefined;

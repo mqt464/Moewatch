@@ -1,3 +1,4 @@
+import { useActionNotification } from './notifications';
 import { useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -20,6 +21,7 @@ function ConnectedFavourite({ mediaId, userId }: { mediaId: number; userId: numb
   const revision = useRef(0);
   const path = `/account/favourites/${mediaId}`;
   const headers = { 'Content-Type': 'application/json', 'X-Moewatch-Account': String(userId) };
+  const notification = useActionNotification(`favourite-${userId}-${mediaId}`, toggle);
   useEffect(() => {
     const controller = new AbortController();
     const refresh = () => {
@@ -44,7 +46,8 @@ function ConnectedFavourite({ mediaId, userId }: { mediaId: number; userId: numb
     setState({ ...state, isFavourite: desired });
     try {
       setState(await apiRequest<Favourite>(path, { method: 'PUT', headers, body: JSON.stringify({ isFavourite: desired }) }));
-    } catch (error) { setState(previous); setError(error instanceof Error ? error.message : 'Could not sync favourite with AniList'); }
+      notification.clear();
+    } catch (error) { setState(previous); notification.fail(error, 'Could not sync favourite with AniList'); }
     finally { locked.current = false; setBusy(false); }
   }
   const label = state?.isFavourite ? 'Remove from AniList favourites' : 'Favourite on AniList';

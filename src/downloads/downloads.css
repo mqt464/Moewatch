@@ -33,7 +33,6 @@
 @media (hover: hover) and (pointer: fine) {   .series-download-button:not(:disabled):has(.download-remove-icon):hover .download-state-icon { display: none; }   .series-download-button:not(:disabled):hover .download-remove-icon { display: block; }
 }
 .series-download .is-downloaded { color: var(--pink); }
-.download-inline-error { position: absolute; top: 100%; left: 0; min-width: 220px; max-width: 300px; margin-top: 8px; color: #f4a6ad; font-size: 12px; }
 .download-location { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; }
 .download-location .settings-action { display: flex; align-items: center; flex-shrink: 0; gap: 8px; }
 .download-folder-form { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; }

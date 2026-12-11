@@ -1,8 +1,11 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { defaultPreferences, preferencesKey, readPreferences, type Preferences } from './preferences';
 
-const PreferencesContext = createContext({ preferences: defaultPreferences, update: (_patch: Partial<Preferences>) => {}, error: '' });
+const PreferencesContext = createContext({ preferences: defaultPreferences, update: (_patch: Partial<Preferences>) => {}, error: '', textMotionReduced: false });
 export const usePreferences = () => useContext(PreferencesContext);
+
+const motionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+const subscribeMotion = (notify: () => void) => { motionQuery.addEventListener('change', notify); return () => motionQuery.removeEventListener('change', notify); };
 
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(() => {
@@ -12,6 +15,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       return settings; }
     catch { return { ...defaultPreferences }; }
   });
+  const systemReducedMotion = useSyncExternalStore(subscribeMotion, () => motionQuery.matches);
   const [error, setError] = useState('');
   useEffect(() => {
     document.documentElement.style.zoom = String(preferences.textSize / 100);
@@ -32,5 +36,5 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
   }, []);
-  return <PreferencesContext.Provider value={{ preferences, update: patch => setPreferences(current => ({ ...current, ...patch })), error }}>{children}</PreferencesContext.Provider>;
+  return <PreferencesContext.Provider value={{ preferences, update: patch => setPreferences(current => ({ ...current, ...patch, reduceTextMotion: (patch.reduceMotion ?? current.reduceMotion) || (patch.reduceTextMotion ?? current.reduceTextMotion) })), error, textMotionReduced: systemReducedMotion || preferences.reduceMotion || preferences.reduceTextMotion }}>{children}</PreferencesContext.Provider>;
 }

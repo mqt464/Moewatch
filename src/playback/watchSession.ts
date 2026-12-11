@@ -1,3 +1,7 @@
+export function canResume(time: number, previousDuration: number, duration: number): boolean {
+  return Number.isFinite(duration) && duration > 0 && time > 0 && time < duration * 0.95 && Math.abs(previousDuration - duration) <= Math.max(2, duration * 0.02);
+}
+
 export function createWatchSession() {
   return { unattendedMs: 0, episodes: 0, lastEpisode: '', sleepUntil: 0 };
 }

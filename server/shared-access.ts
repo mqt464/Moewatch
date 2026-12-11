@@ -1,7 +1,7 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { networkInterfaces } from 'node:os';
 import { createSocket } from 'node:dgram';
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync, renameSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 
@@ -23,6 +23,8 @@ export function createSharedAccess(handler: (req: IncomingMessage, res: ServerRe
  const file = resolve(process.env.MOEWATCH_DATA_DIR || '.moewatch', 'shared-access.json');
  let state: { enabled: boolean; keepRunning: boolean; token: string; session: string; storage: Record<string, string>; devices: { id: string; name: string; connected: number }[] } = { enabled: false, keepRunning: false, token: randomBytes(32).toString('hex'), session: '', storage: {}, devices: [] };
  try { state = { ...state, ...JSON.parse(readFileSync(file, 'utf8')) }; } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+ const storageTag = () => '"' + createHash('sha256').update(JSON.stringify(state.storage)).digest('hex') + '"';
+ let etag = storageTag();
  const save = () => { mkdirSync(dirname(file), { recursive: true }); writeFileSync(file + '.tmp', JSON.stringify(state), { mode: 0o600 }); renameSync(file + '.tmp', file); };
  const port = Number(process.env.MOEWATCH_PORT || 17846) + 1;
  const status = async () => { const address = primaryLanAddress(networkInterfaces(), await outgoingAddress()); return { enabled: state.enabled, keepRunning: state.keepRunning, devices: state.devices, urls: address ? [`http://${address}:${port}/?access=${state.token}`] : [] }; };
@@ -92,6 +94,9 @@ export function createSharedAccess(handler: (req: IncomingMessage, res: ServerRe
      state.storage[input.key] = input.value;
      try { save(); } catch (error) { if (previous === undefined) delete state.storage[input.key]; else state.storage[input.key] = previous; throw error; }
     }
+    if (req.method === 'PUT') etag = storageTag();
+    res.setHeader('ETag', etag);
+    if (req.method === 'GET' && req.headers['if-none-match'] === etag) { res.writeHead(304, { 'Cache-Control': 'no-store' }); res.end(); return; }
     return json(res, 200, state.storage);
    }
    await handler(req, res);

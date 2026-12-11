@@ -1,3 +1,4 @@
+import { TextMotion } from '../TextMotion';
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -12,7 +13,7 @@ export function PlayerChoice<T extends string>({ label, value, options, disabled
   function back() { setExpanded(false); requestAnimationFrame(() => trigger.current?.focus()); }
   return <div ref={root} className="player-choice" data-expanded={expanded}>
     <button ref={trigger} type="button" className="player-menu-row" hidden={expanded} disabled={disabled} aria-expanded={expanded} onClick={() => setExpanded(true)}>
-      <span>{label}</span><span className="player-menu-value">{selected?.icon && <img src={selected.icon} alt="" />}{selected?.label || 'Automatic'}<ChevronRight size={14} aria-hidden="true" /></span>
+      <span>{label}</span><span className="player-menu-value">{selected?.icon && <img src={selected.icon} alt="" />}<TextMotion>{selected?.label || 'Automatic'}</TextMotion><ChevronRight size={14} aria-hidden="true" /></span>
     </button>
     {expanded && <div className="player-menu-options" role="group" aria-label={label} onKeyDown={event => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); back(); } }}>
       <button type="button" className="player-menu-row player-menu-back" onClick={back}><ChevronLeft size={16} aria-hidden="true" />{label}</button>

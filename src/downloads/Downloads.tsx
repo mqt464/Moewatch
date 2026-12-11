@@ -1,3 +1,5 @@
+import { useActionNotification } from '../notifications';
+import { TextMotion } from '../TextMotion';
 import { usePresence } from '../motion';
 ﻿import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -21,27 +23,32 @@ export function remainingTime(seconds: number | undefined) {
 export function DownloadButton({ anime }: { anime: Anime }) {
   const { preferences } = usePreferences();
   const { data, refresh, loading } = useDownloads();
-  const [busy, setBusy] = useState(false), [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const locked = useRef(false);
+  const retry = useRef<() => Promise<void>>(async () => {});
+  const notification = useActionNotification(`download-${anime.id}-${preferences.audio}-${preferences.downloadQuality}`, () => retry.current());
   const job = data?.downloads.find(job => job.anime.id === anime.id && job.audio === preferences.audio && job.quality === preferences.downloadQuality);
   const active = !!job?.episodes.some(episode => episode.status === 'queued' || episode.status === 'downloading');
   const complete = !!job?.episodes.length && job.episodes.every(episode => episode.status === 'complete');
   const downloading = busy || active;
   const percent = active ? Math.min(99, Math.floor(seriesProgress(job!) * 100)) : 0;
-  async function download() {
-    if (busy) return;
-    setBusy(true); setError('');
+  async function download(removeId: string | null = (active || complete) && job ? job.id : null) {
+    if (locked.current) return;
+    locked.current = true;
+    setBusy(true);
     try {
-      if ((active || complete) && job) await apiRequest(`/downloads/${job.id}`, { method: 'DELETE' });
+      if (removeId) await apiRequest(`/downloads/${removeId}`, { method: 'DELETE' });
       else await apiRequest('/downloads', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ animeId: anime.id, audio: preferences.audio, provider: preferences.provider, providerOrder: preferences.providerOrder, quality: preferences.downloadQuality }) });
       await refresh();
-    } catch (failure) { setError(failure instanceof Error ? failure.message : 'Download could not be updated.'); }
-    finally { setBusy(false); }
+      notification.clear();
+    } catch (failure) { retry.current = () => download(removeId); notification.fail(failure, 'Download could not be updated.'); }
+    finally { locked.current = false; setBusy(false); }
   }
   const label = active ? `Cancel download of ${anime.title}, ${percent}%` : complete ? `Remove download of ${anime.title}` : `Download all available episodes of ${anime.title}`;
   return <div className="series-download"><button type="button" className={`button secondary series-download-button${complete ? ' is-downloaded' : ''}`} data-state={downloading ? 'downloading' : complete ? 'downloaded' : 'undownloaded'} disabled={busy || loading} onClick={() => void download()} aria-label={label} aria-busy={busy} title={label}>
-    <span className="download-state-icon">{downloading ? <span className="download-percentage">{percent}%</span> : complete ? <CircleCheck size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}</span>
+    <span className="download-state-icon">{downloading ? <span className="download-percentage"><TextMotion kind="number">{`${percent}%`}</TextMotion></span> : complete ? <CircleCheck size={20} aria-hidden="true" /> : <Download size={20} aria-hidden="true" />}</span>
     {(active || complete) && <X className="download-remove-icon" size={20} aria-hidden="true" />}
-  </button>{error && <p className="download-inline-error" role="alert">{error}</p>}</div>;
+  </button></div>;
 }
 
 export function DownloadsPopover() {
@@ -74,7 +81,7 @@ export function DownloadsPopover() {
         const subtitle = `${complete}/${job.episodes.length}${active ? ` · ${formatBytes(Math.round(job.bytesPerSecond || 0))}/s · ${remainingTime(job.remainingSeconds)}` : failed.length ? ' · Download failed' : ''}`;
         return <Link to={`/anime/${job.anime.id}`} className="download-item" key={job.id} title={failed.map(episode => `Episode ${episode.number}: ${episode.error}`).join('\n') || job.artworkWarning}>
           <img className="download-cover" src={job.anime.cover || '/favicon.png'} alt="" />
-          <div className="download-copy"><span className="download-title" title={job.anime.title}>{job.anime.title}</span><span title={subtitle} className={`download-subheading${failed.length ? ' download-failure' : ''}`}>{subtitle}</span>{active && <progress className="download-progress" value={seriesProgress(job)} max={1} aria-label={`${job.anime.title} download progress`} />}</div>
+          <div className="download-copy"><span className="download-title" title={job.anime.title}>{job.anime.title}</span><span title={subtitle} className={`download-subheading${failed.length ? ' download-failure' : ''}`}><TextMotion kind="number" immediate={failed.length > 0}>{`${complete}/${job.episodes.length}`}</TextMotion>{active ? ` · ${formatBytes(Math.round(job.bytesPerSecond || 0))}/s · ${remainingTime(job.remainingSeconds)}` : failed.length ? ' · Download failed' : ''}</span>{active && <progress className="download-progress" value={seriesProgress(job)} max={1} aria-label={`${job.anime.title} download progress`} />}</div>
         </Link>;
       })}</div>
       {error && <p className="download-popover-error" role="alert">{error}</p>}

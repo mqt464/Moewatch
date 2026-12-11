@@ -14,7 +14,7 @@ test('month picker jumps across years, closes with Escape and restores focus', a
   await trigger.click();
   const picker = page.getByRole('dialog', { name: 'Choose month and year' });
   await expect(picker).toBeVisible();
-  const year = Number(await picker.locator('.calendar-picker-year > span').textContent());
+  const year = Number(await picker.locator('.calendar-picker-year .text-motion > .sr-only').textContent());
   await picker.getByRole('button', { name: 'Next year' }).click();
   await picker.getByRole('button', { name: 'Sep', exact: true }).click();
   await expect(trigger).toContainText(`September ${year + 1}`);
@@ -102,7 +102,7 @@ test('Calendar uses list IDs, navigates months, retries failures and fits deskto
   await page.getByRole('button', { name: /, 1 episode$/ }).click();
   await expect(page.getByText('Episode 3', { exact: true })).toBeVisible();
   await page.locator('.calendar-all').click();
-  const heading = page.locator('.calendar-month-trigger span');
+  const heading = page.locator('.calendar-month-trigger .text-motion > .sr-only');
   const firstWeek = await heading.textContent();
   await page.getByRole('button', { name: 'Next month' }).click();
   await expect(heading).not.toHaveText(firstWeek!);

@@ -81,7 +81,7 @@ test('audio and subtitle preferences persist', async ({ page }) => {
   await page.reload();
   await expect(page.getByRole('switch', { name: 'Subtitles' })).toBeChecked();
   await page.goto('/settings/playback');
-  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
+  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveAttribute('value', 'dub');
   await expect(page.getByRole('img', { name: /^API: Working/ })).toBeVisible();
   await expect(page.getByRole('img', { name: /^Site: Blocked/ })).toBeVisible();
   for (const icon of await page.locator('.settings-provider-name img').all()) {
@@ -205,7 +205,7 @@ test('reusable controls have labels, keyboard support and disabled states', asyn
   await expect(page.getByRole('switch', { name: 'Disabled toggle' })).toBeDisabled();
   await expect(page.getByRole('textbox', { name: 'Disabled input' })).toBeDisabled();
   await page.getByRole('button', { name: 'Run action' }).click();
-  await expect(page.getByRole('status').filter({ hasText: 'Action complete' })).toHaveText('Action complete');
+  await expect(page.getByRole('status').filter({ hasText: 'Action complete' }).locator('.text-motion > .sr-only')).toHaveText('Action complete');
   const accessibility = await new AxeBuilder({ page }).analyze();
   expect(accessibility.violations).toEqual([]);
 });
@@ -253,7 +253,7 @@ test('preferences synchronize between tabs', async ({ page, context }) => {
   await page.getByRole('switch', { name: 'Resume saved position' }).uncheck();
   await expect(second.getByRole('switch', { name: 'Resume saved position' })).not.toBeChecked();
   await selectChoice(second.getByRole('combobox', { name: 'Preferred audio' }), 'dub');
-  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
+  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveAttribute('value', 'dub');
   await second.close();
 });
 

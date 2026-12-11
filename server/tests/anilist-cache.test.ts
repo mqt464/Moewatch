@@ -1,8 +1,63 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AniListClient } from '../infrastructure/anilist';
+import { AniListLimiter } from '../infrastructure/anilist-limiter';
 
 const signal = () => AbortSignal.timeout(5000);
+
+test('a new 429 settles queued stale reads and cache misses without waiting for cooldown', async t => {
+  let now = 0;
+  let release: () => void = () => {};
+  const limiter = new AniListLimiter(2500, () => now, ms => new Promise<void>(done => { release = () => { now += ms + 60000; done(); }; }));
+  const client = new AniListClient(() => now, limiter);
+  let finish: (response: Response) => void = () => {};
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => {
+    calls++;
+    if (calls === 1) return Response.json({ data: { value: 'cached' } });
+    return new Promise<Response>(done => { finish = done; });
+  });
+  await client.request('query { cached }', {}, { signal: signal(), ttlMs: 1 });
+  now = 2500;
+  const trigger = client.request('query { trigger }', {}, { signal: signal() });
+  const stale = client.request('query { cached }', {}, { signal: signal(), ttlMs: 1 });
+  const miss = client.request('query { missing }', {}, { signal: signal() });
+  finish(new Response('', { status: 429, headers: { 'Retry-After': '60' } }));
+  assert.equal((await trigger).status, 429);
+  assert.deepEqual(await (await stale).json(), { data: { value: 'cached' } });
+  assert.equal((await miss).status, 429);
+  assert.equal(calls, 2);
+  assert.equal(now, 2500, 'queued callers settle before the cooldown sleep ends');
+  release();
+});
+
+test('a discussion mutation leaves library and other account caches intact', async t => {
+  const client = new AniListClient();
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: { value: calls } }); });
+  const read = (group: 'library' | 'discussions', token = 'a') => client.request('query { Viewer { id } }', {}, { signal: signal(), token, group });
+  await read('library'); await read('discussions'); await read('discussions', 'b');
+  await client.request('mutation { ToggleLikeV2 { id } }', {}, { signal: signal(), token: 'a', group: 'discussions' });
+  await read('library'); await read('discussions', 'b');
+  assert.equal(calls, 4);
+  await read('discussions');
+  assert.equal(calls, 5);
+});
+
+test('queued reads abandoned by every reader never reach AniList', async t => {
+  let release: () => void = () => {};
+  let now = 0;
+  const limiter = new AniListLimiter(2500, () => now, ms => new Promise<void>(resolve => { release = () => { now += ms; resolve(); }; }));
+  const client = new AniListClient(() => now, limiter);
+  let calls = 0;
+  t.mock.method(globalThis, 'fetch', async () => { calls++; return Response.json({ data: { value: calls } }); });
+  await client.request('query { first }', {}, { signal: signal() });
+  const controller = new AbortController();
+  const abandoned = client.request('query { abandoned }', {}, { signal: controller.signal });
+  controller.abort(); release();
+  await assert.rejects(abandoned, { name: 'AbortError' });
+  assert.equal(calls, 1);
+});
 
 test('concurrent readers share requests, have independent bodies, and remain account-isolated', async () => {
   const original = globalThis.fetch;

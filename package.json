@@ -1,7 +1,7 @@
 {
   "name": "moewatch",
   "private": true,
-  "version": "0.2.3",
+  "version": "0.2.4",
   "type": "module",
   "scripts": {
     "discord:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-discord.ps1",
@@ -31,7 +31,9 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.9.0",
     "remark-gfm": "^4.0.1",
-    "skullet": "^0.0.3"
+    "skullet": "^0.0.3",
+    "sonner": "^2.0.8",
+    "torph": "^0.2.0"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.0",

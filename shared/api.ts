@@ -16,7 +16,6 @@ export type ProviderHealthCheck = { status: 'checking' | 'working' | 'failed' | 
 export type ProviderHealth = { id: ProviderId; integration: ProviderHealthCheck; site: ProviderHealthCheck };
 export type ProviderAvailability = { provider: ProviderId; status: 'available' | 'not-found' | 'ambiguous' | 'error'; titleId?: string; episodes: ProviderEpisode[]; error?: ApiErrorBody['error'] };
 export type AvailabilityResponse = { animeId: number; providers: ProviderAvailability[] };
-export type EpisodesResponse = { animeId: number; provider: ProviderId; episodes: ProviderEpisode[] };
 export type ServersResponse = { provider: ProviderId; episodeId: string; servers: ProviderServer[] };
 // fallback is accepted for older clients but has no effect on selection.
 export type PlaybackRequest = { animeId: number; episode: number; provider?: ProviderPreference; providerOrder?: ProviderId[]; serverId?: string; audio?: AudioPreference; fallback?: boolean; excluded?: string[] };

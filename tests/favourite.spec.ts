@@ -45,6 +45,9 @@ for (const fails of [false, true]) {
     } finally { releaseRefresh(); release(); }
     await expect(heart).toBeEnabled();
     await expect(heart).toHaveAttribute('aria-pressed', String(!fails));
-    if (fails) await expect(page.locator('.favourite-error')).toContainText('Could not sync');
+    if (fails) {
+      await expect(page.locator('[data-sonner-toast]')).toContainText('Could not sync');
+      await expect(page.locator('.favourite-error')).toHaveCount(0);
+    }
   });
 }

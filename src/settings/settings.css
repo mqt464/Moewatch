@@ -155,7 +155,6 @@ html[data-reduce-motion='true'] .button:active, html[data-reduce-motion='true'] 
 .subtitle-settings-hero > img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .subtitle-preview-captions { position: absolute; z-index: 1; bottom: 9%; left: 8%; right: 8%; display: grid; justify-items: center; }
 .setting-row-stacked .setting-control { width: 100%; }
-.setting-shortcut { font: inherit; color: var(--muted); padding: 5px 9px; background: var(--settings-input); border: 1px solid var(--line); border-radius: 5px; }
 .settings-toggle > span::after { transition: transform 160ms var(--ease-out, cubic-bezier(0.23,1,0.32,1)), background 160ms ease; }
 @media (hover: hover) and (pointer: fine) {   .settings-action-danger:not(:disabled):hover { background: #e56f7920; }   .settings-action-primary:not(:disabled):hover { background: #f0b4c5; }
 }
@@ -175,7 +174,6 @@ html[data-input='keyboard'] .settings-toggle > span::after { transition: none; }
 .subtitle-settings-hero + .setting-row { border-top: 1px solid var(--line); }
 .settings-action-icon { min-width: 36px; width: 36px; min-height: 36px; padding: 0; }
 .settings-copy-control { display: inline-flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
-.settings-copy-error { color: #f4a6ad; font-size: 11px; line-height: 1.5; max-width: 180px; text-align: right; }
 .setting-copy .settings-row-feedback { margin-top: 4px; font-size: 12px; line-height: 1.6; }
 .setting-copy .settings-row-feedback-error { color: #f4a6ad; }
 .setting-copy .settings-row-feedback-success { color: #91b8a1; }

@@ -11,7 +11,6 @@ const endpoint = 'https://api.mkissa.net/api';
 const searchHash = '8b319a0fda488e4319f1b6d99093ba12802f3fc039572f39bcc02d5f9b9d9b02';
 const titleHash = 'c6c067496f962fba87c7aaf6c215a40a6d3933c69012bd15e4d8949e58f3c010';
 const episodeHash = '670bbf38d0868f446e2346c1e956ca2c40c416e733ca248fd54e04f1c8b99145';
-const playbackSite = 'https://youtu-chan.com/';
 const titleIdPattern = /^[a-z0-9]{1,64}$/i;
 const episodePattern = /^(?:0|[1-9][0-9]{0,4})(?:\.[0-9]{1,5})?$/;
 const audioTypes = ['sub', 'dub'] as const;
@@ -32,16 +31,16 @@ function checkedEpisode(value: string): EpisodeId {
 async function directSources(episode: EpisodeId, audio: AudioPreference, signal: AbortSignal) {
   signal.throwIfAborted();
   const epoch = Math.floor(Date.now() / mkissaEpochMs);
-  const headers = { Origin: 'https://youtu-chan.com', 'x-build-id': mkissaBuild };
+  const headers = { Origin: new URL(site).origin, 'x-build-id': mkissaBuild };
   const bootstrap = await json(`https://api.mkissa.net/client-crypto/v1/bootstrap?buildId=${mkissaBuild}&k=k7`,
-    provider, signal, playbackSite, { ...headers, 'x-aa-boot': mkissaBootstrapProof(epoch) });
+    provider, signal, site, { ...headers, 'x-aa-boot': mkissaBootstrapProof(epoch) });
   const session = decodeMkissaBootstrap(bootstrap, epoch);
   const params = new URLSearchParams({
     variables: JSON.stringify({ showId: episode.titleId, translationType: audio, episodeString: episode.episode }),
     extensions: JSON.stringify({ persistedQuery: { version: 1, sha256Hash: episodeHash }, k: 'k7',
       aaReq: mkissaRequestEnvelope(session.key, session.epoch, episodeHash) })
   });
-  const body = record(await json(`${endpoint}?${params}`, provider, signal, playbackSite, headers));
+  const body = record(await json(`${endpoint}?${params}`, provider, signal, site, headers));
   if (Array.isArray(body?.errors) && body.errors.length) {
     const captcha = body.errors.some(error => String(record(error)?.message).includes('NEED_CAPTCHA'));
     throw new ApiError(captcha ? 'UPSTREAM_BLOCKED' : 'UPSTREAM_ERROR',

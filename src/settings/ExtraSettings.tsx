@@ -39,9 +39,9 @@ export function AccessibilitySettings() {
   return <>
     <SettingsCard>
       <SettingRow title="Reduced motion">{binding => <SettingsToggle {...binding} checked={preferences.reduceMotion} onChange={reduceMotion => update({ reduceMotion })} />}</SettingRow>
+      <SettingRow title="Reduce text motion">{binding => <SettingsToggle {...binding} checked={preferences.reduceMotion || preferences.reduceTextMotion} disabled={preferences.reduceMotion} onChange={reduceTextMotion => update({ reduceTextMotion })} />}</SettingRow>
       <SettingRow title="Interface size">{binding => <SettingsSelect {...binding} value={preferences.textSize} onValueChange={value => update({ textSize: Number(value) })}><option value={100}>Default</option><option value={112}>Larger</option><option value={125}>Largest</option></SettingsSelect>}</SettingRow>
     </SettingsCard>
-    <SettingsCard>{[['Play or pause', 'Space / K'], ['Seek 10 seconds', 'Left / Right'], ['Mute', 'M'], ['Fullscreen', 'F']].map(([title, key]) => <SettingRow key={title} title={title}><kbd className="setting-shortcut">{key}</kbd></SettingRow>)}</SettingsCard>
   </>;
 }
 

@@ -1,3 +1,4 @@
+import { TextMotion } from '../TextMotion';
 import { useEffect, useState } from 'react';
 import { FolderOpen } from 'lucide-react';
 import { apiRequest } from '../api';
@@ -44,10 +45,10 @@ export function DownloadSettings() {
   ];
   return <section className="download-settings" aria-labelledby="downloads-settings-heading"><h2 id="downloads-settings-heading" className="sr-only">Download settings</h2>
     <SettingsCard>
-      <SettingRow title={<span className="download-storage-heading"><span>Local storage</span>{capacity > 0 && <span>{formatBytes(storage!.free)} available</span>}</span>} stacked>
+      <SettingRow title={<span className="download-storage-heading"><span>Local storage</span>{capacity > 0 && <span><TextMotion kind="number">{`${formatBytes(storage!.free)} available`}</TextMotion></span>}</span>} stacked>
         <div className="download-storage">
           <div className="download-storage-bar" role="img" aria-label={`Downloads use ${formatBytes(total)}. ${segments.map(segment => `${segment.label} ${formatBytes(segment.bytes)}`).join(', ')}.`}>{segments.filter(segment => segment.bytes > 0).map(({ category, bytes }) => <span key={category} className={`storage-${category}`} style={{ width: `${capacity || total ? bytes / (capacity || total) * 100 : 0}%` }} />)}</div>
-          <div className="download-storage-legend">{segments.map(({ category, label, bytes }) => <span key={category}><i className={`storage-${category}`} />{label} <span>{formatBytes(bytes)}</span></span>)}</div>
+          <div className="download-storage-legend">{segments.map(({ category, label, bytes }) => <span key={category}><i className={`storage-${category}`} />{label} <span><TextMotion kind="number">{formatBytes(bytes)}</TextMotion></span></span>)}</div>
         </div>
       </SettingRow>
       <SettingRow title="Download quality">{binding => <SettingsSelect {...binding} value={preferences.downloadQuality} onValueChange={value => update({ downloadQuality: Number(value) as DownloadQuality })}><option value={480}>480p</option><option value={720}>720p</option><option value={1080}>1080p</option></SettingsSelect>}</SettingRow>

@@ -1,3 +1,4 @@
+import { TextMotion } from './TextMotion';
 import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { keyboardInput } from './motion';
@@ -31,7 +32,7 @@ export function CalendarMonthPicker({ date, onChange }: { date: Date; onChange: 
   }
   return <>
     <button ref={trigger} className="calendar-month-trigger" popoverTarget={id} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} aria-label={`Choose month, ${label}`}>
-      <span aria-live="polite">{label}</span><ChevronDown size={14} aria-hidden="true" />
+      <span aria-live="polite"><TextMotion>{label}</TextMotion></span><ChevronDown size={14} aria-hidden="true" />
     </button>
     <div ref={panel} id={id} popover="auto" role="dialog" aria-label="Choose month and year" className="choice-menu calendar-month-picker"
       onBeforeToggle={event => {
@@ -45,7 +46,7 @@ export function CalendarMonthPicker({ date, onChange }: { date: Date; onChange: 
         const expanded = event.newState === 'open'; setOpen(expanded);
         if (expanded) { place(); panel.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus({ preventScroll: true }); }
       }}>
-      <div className="calendar-picker-year"><button className="icon-button" aria-label="Previous year" disabled={year <= 1970} onClick={() => setYear(year - 1)}><ChevronLeft size={17} /></button><span aria-live="polite">{year}</span><button className="icon-button" aria-label="Next year" disabled={year >= 2037} onClick={() => setYear(year + 1)}><ChevronRight size={17} /></button></div>
+      <div className="calendar-picker-year"><button className="icon-button" aria-label="Previous year" disabled={year <= 1970} onClick={() => setYear(year - 1)}><ChevronLeft size={17} /></button><span aria-live="polite"><TextMotion kind="number">{year}</TextMotion></span><button className="icon-button" aria-label="Next year" disabled={year >= 2037} onClick={() => setYear(year + 1)}><ChevronRight size={17} /></button></div>
       <div className="calendar-picker-months" onKeyDown={event => {
         const offset = new Map([['ArrowLeft', -1], ['ArrowRight', 1], ['ArrowUp', -3], ['ArrowDown', 3]]).get(event.key);
         if (!offset) return;

@@ -83,7 +83,7 @@ test('Gotaku proxy decoding recognizes extensionless playlists and streams maske
   const seed = Buffer.alloc(32, 7), token = 'a'.repeat(22);
   const mediaEncryption = { type: 'gotaku' as const, keySeed: seed.toString('base64url'), segmentBytes: 8192 as const };
   const options = { mediaEncryption };
-  const playlistUrl = new URL(`https://cdn.example.top/p/1/2000000000/${token}/master`);
+  const playlistUrl = new URL(`https://signal-56.mildforest61.space/p/1/2000000000/${token}/master/signature`);
   assert.equal(mediaAssetKind(playlistUrl, 'application/octet-stream', options), 'playlist');
   assert.equal(mediaAssetKind(playlistUrl, 'application/octet-stream', {}), 'binary');
   const iv = Buffer.alloc(12, 9), key = Buffer.from(hkdfSync('sha256', seed, token, 'pl|v1', 32));

@@ -1,11 +1,10 @@
 
-.motion-popover,.undo-toast,.cinema-panel { opacity: 1; transform: none; transition: opacity var(--surface-duration) var(--ease-out), transform var(--surface-duration) var(--ease-out); }
+.motion-popover,.cinema-panel { opacity: 1; transform: none; transition: opacity var(--surface-duration) var(--ease-out), transform var(--surface-duration) var(--ease-out); }
 .motion-popover { --surface-duration: var(--motion-popover); --surface-hidden: scale(.97); transform-origin: top right; }
 .downloads-popover { transform-origin: calc(100% - 74px) top; }
-.undo-toast { --surface-duration: var(--motion-expand); --surface-hidden: translateY(8px); }
 .cinema-panel { --surface-duration: var(--motion-popover); --surface-hidden: translateY(8px) scale(.98); transform-origin: bottom right; }
-:is(.motion-popover,.undo-toast,.cinema-panel)[data-open="false"] { opacity: 0; transform: var(--surface-hidden); transition-duration: var(--motion-exit); pointer-events: none; }
-@starting-style { :is(.motion-popover,.undo-toast,.cinema-panel)[data-open="true"] { opacity: 0; transform: var(--surface-hidden); } }
+:is(.motion-popover,.cinema-panel)[data-open="false"] { opacity: 0; transform: var(--surface-hidden); transition-duration: var(--motion-exit); pointer-events: none; }
+@starting-style { :is(.motion-popover,.cinema-panel)[data-open="true"] { opacity: 0; transform: var(--surface-hidden); } }
 :is(.motion-popover,.cinema-panel)[data-instant="true"] { transition: none !important; }
 @media(max-width:600px) and (pointer:fine) {
  .cinema-panel { --surface-duration: var(--motion-popover); --surface-hidden: translateY(4px) scale(.98); transform-origin: bottom right; }
@@ -26,16 +25,16 @@ html[data-input="keyboard"] .next-control:focus-within .next-preview { opacity: 
 
 @media(prefers-reduced-motion:reduce) {
 
- :is(.motion-popover,.undo-toast,.cinema-panel) { transform: none !important; transition: opacity var(--motion-exit) var(--ease-out) !important; }
- @starting-style { :is(.motion-popover,.undo-toast,.cinema-panel)[data-open="true"] { transform: none; } }
+ :is(.motion-popover,.cinema-panel) { transform: none !important; transition: opacity var(--motion-exit) var(--ease-out) !important; }
+ @starting-style { :is(.motion-popover,.cinema-panel)[data-open="true"] { transform: none; } }
  .next-preview { transform: none !important; }
  @media(hover:hover) and (pointer:fine) { .next-preview { transition: opacity var(--motion-exit) var(--ease-out) !important; } }
  @media(max-width:600px) { .series-facts { transition: opacity var(--motion-exit) var(--ease-out) !important; } .series-details-toggle svg { transition: none !important; } }
 
 }
 
- html[data-reduce-motion="true"] :is(.motion-popover,.undo-toast,.cinema-panel) { transform: none !important; transition: opacity var(--motion-exit) var(--ease-out) !important; }
- @starting-style { html[data-reduce-motion="true"] :is(.motion-popover,.undo-toast,.cinema-panel)[data-open="true"] { transform: none; } }
+ html[data-reduce-motion="true"] :is(.motion-popover,.cinema-panel) { transform: none !important; transition: opacity var(--motion-exit) var(--ease-out) !important; }
+ @starting-style { html[data-reduce-motion="true"] :is(.motion-popover,.cinema-panel)[data-open="true"] { transform: none; } }
  html[data-reduce-motion="true"] .next-preview { transform: none !important; }
  @media(hover:hover) and (pointer:fine) { html[data-reduce-motion="true"] .next-preview { transition: opacity var(--motion-exit) var(--ease-out) !important; } }
  @media(max-width:600px) { html[data-reduce-motion="true"] .series-facts { transition: opacity var(--motion-exit) var(--ease-out) !important; } html[data-reduce-motion="true"] .series-details-toggle svg { transition: none !important; } }

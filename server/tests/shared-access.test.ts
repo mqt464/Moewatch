@@ -53,7 +53,23 @@ test('shared access requires a link, shares the host session and data, and disco
   assert.equal((await update('/api/v1/shared-storage', { key: 'unrelated', value: 'x' })).status, 400);
   assert.equal((await update('/api/v1/shared-storage', null)).status, 400);
   await update('/api/v1/shared-storage', { key: 'moewatch-library-v1', value: '{"progress":{}}' });
-  const storage = await (await fetch(lan + '/api/v1/shared-storage', { headers: { Cookie: cookie } })).json();
+  const firstSnapshot = await fetch(lan + '/api/v1/shared-storage', { headers: { Cookie: cookie } });
+  const etag = firstSnapshot.headers.get('etag')!;
+  assert.ok(etag);
+  const storage = await firstSnapshot.json();
+  let unchangedBytes = 0;
+  for (let poll = 0; poll < 20; poll++) {
+   const unchanged = await fetch(lan + '/api/v1/shared-storage', { headers: { Cookie: cookie, 'If-None-Match': etag } });
+   assert.equal(unchanged.status, 304);
+   unchangedBytes += (await unchanged.arrayBuffer()).byteLength;
+  }
+  assert.equal(unchangedBytes, 0);
+  console.log(JSON.stringify({ simulation: '20 unchanged shared-storage polls', baselineResponseBytes: Buffer.byteLength(JSON.stringify(storage)) * 20, responseBytes: unchangedBytes }));
+  await update('/api/v1/shared-storage', { key: 'moewatch-library-v1', value: '{"progress":{"episode":2}}' });
+  const changed = await fetch(lan + '/api/v1/shared-storage', { headers: { Cookie: cookie, 'If-None-Match': etag } });
+  assert.equal(changed.status, 200);
+  assert.notEqual(changed.headers.get('etag'), etag);
+  assert.equal((await changed.json())['moewatch-library-v1'], '{"progress":{"episode":2}}');
   assert.equal(storage['moewatch-library-v1'], '{"progress":{}}');
   assert.equal((await fetch(base + '/api/v1/shared-storage', { headers: { Origin: 'http://evil.invalid' } })).status, 403);
   const untrusted = await new Promise<number | undefined>((resolve, reject) => { const req = request(base + '/api/v1/shared-access', { headers: { Host: 'evil.invalid' } }, res => { res.resume(); resolve(res.statusCode); }); req.on('error', reject); req.end(); });

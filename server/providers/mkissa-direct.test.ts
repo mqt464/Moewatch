@@ -8,7 +8,7 @@ import { mkissa } from './mkissa';
 const titleId = 'Qwi4hM3qzcwv9Rbaa';
 const episodeId = idEncode({ titleId, episode: '1' });
 const hash = '670bbf38d0868f446e2346c1e956ca2c40c416e733ca248fd54e04f1c8b99145';
-const mask = Buffer.from('nBKBEWrlVikc0SV8gUw5hWidhrgmx1tiXLFUQnDKUXI=', 'base64');
+const mask = Buffer.from([191,54,22,152,166,209,100,82,196,94,66,117,162,7,252,244,204,166,125,209,177,180,202,57,124,221,94,83,117,221,244,0]);
 const bootstrap = () => ({ epoch: Math.floor(Date.now() / mkissaEpochMs), epochMs: mkissaEpochMs,
   k: 'k7', switchAt: Date.now() + 3_600_000, partB: Buffer.alloc(32, 85).toString('base64') });
 function packet(body: unknown, key: Buffer) {
@@ -16,17 +16,17 @@ function packet(body: unknown, key: Buffer) {
   return Buffer.concat([Buffer.from([1]), iv, cipher.update(JSON.stringify(body)), cipher.final(), cipher.getAuthTag()]).toString('base64');
 }
 
-test('MKissa build-193 proof, request envelope and authenticated response match the public protocol', () => {
+test('MKissa build-194 proof, request envelope and authenticated response match the public protocol', () => {
   const epoch = 5, now = 1_795_660_000_000;
-  const proofKey = createHmac('sha256', mask).update('ueQcEF8Ty:193').digest();
-  assert.equal(mkissaBootstrapProof(epoch), createHmac('sha256', proofKey).update('k7:193:youtu-chan.com:mirror:5').digest('hex'));
+  const proofKey = createHmac('sha256', mask).update('5QBMvTG:194').digest();
+  assert.equal(mkissaBootstrapProof(epoch), createHmac('sha256', proofKey).update('k7/mkissa/5/194/mkissa.to').digest('hex'));
   const key = Buffer.alloc(32, 17), encoded = mkissaRequestEnvelope(key, epoch, hash, now);
   const bytes = Buffer.from(encoded, 'base64'), iv = bytes.subarray(1, 13), ts = Math.floor(now / 300_000) * 300_000;
-  assert.deepEqual(iv, createHash('sha256').update(`${epoch}:193:${hash}:${ts}:k7`).digest().subarray(0, 12));
+  assert.deepEqual(iv, createHash('sha256').update(`${epoch}:194:${hash}:${ts}:k7`).digest().subarray(0, 12));
   const cipher = createDecipheriv('aes-256-gcm', key, iv);
   cipher.setAuthTag(bytes.subarray(-16));
   assert.deepEqual(JSON.parse(Buffer.concat([cipher.update(bytes.subarray(13, -16)), cipher.final()]).toString()),
-    { v: 1, ts, epoch, buildId: '193', qh: hash, k: 'k7' });
+    { v: 1, ts, epoch, buildId: '194', qh: hash, k: 'k7' });
   assert.deepEqual(decodeMkissaPayload(packet({ episode: { episodeString: '1' } }, key), key), { episode: { episodeString: '1' } });
   bytes[bytes.length - 1] ^= 1;
   assert.throws(() => decodeMkissaPayload(bytes.toString('base64'), key), { code: 'UPSTREAM_ERROR' });
@@ -60,7 +60,7 @@ function pipeline(t: TestContext, change: { identityAudio?: string; pageTitle?: 
     if (url.pathname === '/client-crypto/v1/bootstrap') {
       assert.equal(headers.get('x-aa-boot'), mkissaBootstrapProof(boot.epoch));
       assert.equal(headers.get('x-build-id'), mkissaBuild);
-      assert.equal(headers.get('origin'), 'https://youtu-chan.com');
+      assert.equal(headers.get('origin'), 'https://mkissa.to');
       return Response.json(boot);
     }
     const extensions = JSON.parse(url.searchParams.get('extensions') ?? '{}');
@@ -68,7 +68,7 @@ function pipeline(t: TestContext, change: { identityAudio?: string; pageTitle?: 
       _id: titleId, availableEpisodesDetail: { sub: ['1'], dub: ['1'] }
     } } });
     const variables = JSON.parse(url.searchParams.get('variables') ?? '{}');
-    assert.equal(headers.get('referer'), 'https://youtu-chan.com/');
+    assert.equal(headers.get('referer'), 'https://mkissa.to/');
     assert.equal(headers.get('x-build-id'), mkissaBuild);
     const signed = decodeMkissaPayload(extensions.aaReq, session.key);
     assert.equal(typeof signed, 'object');

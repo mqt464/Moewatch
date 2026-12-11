@@ -35,12 +35,6 @@ export function idDecode<T>(value: string, provider: ProviderId): T {
   } catch { throw new ApiError('INVALID_REQUEST', 'Invalid provider ID', 400, provider); }
 }
 
-export function sameOriginUrl(value: unknown, base: string, provider: ProviderId): URL {
-  const url = absoluteUrl(value, base);
-  if (!url || new URL(url).origin !== base) throw new ApiError('INVALID_REQUEST', 'Invalid provider URL', 400, provider);
-  return new URL(url);
-}
-
 export async function request(url: string, provider: ProviderId, signal: AbortSignal, referer?: string, extraHeaders?: Record<string, string>, postBody?: string): Promise<Response> {
   let response: Response;
   try {
@@ -113,7 +107,9 @@ export function matching(anime: AnimeIdentity, titles: ProviderTitle[]): TitleMa
   if (byId.length > 1) return { status: 'ambiguous', candidates: byId };
   const normalize = (value: string) => value.normalize('NFKD').toLowerCase().replace(/[^a-z0-9]/g, '');
   const wanted = [anime.title, anime.romaji].map(normalize).filter(Boolean);
-  const candidates = titles.filter(title => [title.title, ...(title.aliases ?? [])].some(value => wanted.includes(normalize(value))) && (!title.year || !anime.year || title.year === anime.year) && (!title.format || !anime.format || title.format.toLowerCase() === anime.format.toLowerCase()));
+  // Sites classify some simulcast series as TV while AniList classifies them as ONA.
+  const format = (value: string) => ['tv', 'ona'].includes(value.toLowerCase()) ? 'series' : value.toLowerCase();
+  const candidates = titles.filter(title => [title.title, ...(title.aliases ?? [])].some(value => wanted.includes(normalize(value))) && (!title.year || !anime.year || title.year === anime.year) && (!title.format || !anime.format || format(title.format) === format(anime.format)));
   return candidates.length === 1 ? { status: 'matched', title: candidates[0] } : candidates.length ? { status: 'ambiguous', candidates } : { status: 'not-found' };
 }
 

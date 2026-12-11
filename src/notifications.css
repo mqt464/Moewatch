@@ -1,0 +1,70 @@
+[data-sonner-toaster].app-toaster {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --normal-bg: #191419;
+  --normal-text: #d9d1d6;
+  --border-radius: 9px;
+}
+[data-sonner-toaster].app-toaster [data-sonner-toast][data-styled='true'] {
+  min-height: 56px;
+  padding: 0;
+  gap: 0;
+  border: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  box-shadow: 0 12px 32px #0006;
+  transition: transform var(--motion-page) var(--ease-out), opacity var(--motion-popover) var(--ease-out);
+}
+[data-sonner-toaster].app-toaster [data-sonner-toast][data-removed='true'] { transition-duration: var(--motion-exit); }
+[data-sonner-toaster].app-toaster [data-sonner-toast] [data-title] { font-weight: 400; line-height: 1.6; }
+[data-sonner-toaster].app-toaster [data-icon] { display: none; }
+.app-toaster .notification-dismiss {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  padding: 16px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.app-toaster .notification-dismiss:focus-visible,
+[data-sonner-toaster].app-toaster [data-sonner-toast] [data-action]:focus-visible {
+  outline: 2px solid var(--pink);
+  outline-offset: -2px;
+  box-shadow: none;
+}
+[data-sonner-toaster].app-toaster [data-sonner-toast] [data-action] {
+  flex-shrink: 0;
+  height: auto;
+  min-height: 44px;
+  max-width: 40%;
+  margin: 6px 8px 6px 0;
+  padding: 8px 11px;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--pink);
+  font: inherit;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition: background var(--motion-fast) ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-sonner-toaster].app-toaster [data-sonner-toast] [data-action]:hover { background: #e7a0b40d; }
+}
+html[data-reduce-motion='true'] .app-toaster [data-sonner-toast] {
+  transition: opacity var(--motion-exit) var(--ease-out) !important;
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .app-toaster [data-sonner-toast] { transition: opacity var(--motion-exit) var(--ease-out) !important; animation: none !important; }
+}
+html[data-input='keyboard'] .app-toaster [data-sonner-toast],
+html[data-input='keyboard'] .app-toaster [data-action] {
+  transition: none !important;
+  animation: none !important;
+}

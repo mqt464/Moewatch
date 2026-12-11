@@ -49,3 +49,14 @@ test('ReAnime and Miruro parse direct site payloads', () => {
   assert.equal(parseReanimeServers({ episode_links: [{ dataType: 'dub', serverName: 'HD-1', url: 'https://flixcloud.cc/e/id?v=2' }] })[0].audio, 'dub');
   assert.deepEqual(parseMiruroEpisodes({ data: [{ episode_number: 1 }] }, 'NtG-RmIvubqYRTFExTD0_vejcY8Bplcn')[0].audio, []);
 });
+
+test('matches the same season and year across TV and ONA catalogue classifications', () => {
+  const anime = { id: 170732, title: 'Is It Wrong To Try To Pick Up Girls in a Dungeon? V', romaji: '', year: 2024, format: 'ONA', episodes: 15 };
+  const title = { id: 'season-v', title: anime.title, year: 2024, format: 'TV' };
+  assert.equal(matching(anime, [title]).status, 'matched');
+  assert.equal(matching({ ...anime, format: 'TV' }, [{ ...title, format: 'ONA' }]).status, 'matched');
+  assert.equal(matching(anime, [{ ...title, year: 2023 }]).status, 'not-found');
+  assert.equal(matching(anime, [{ ...title, format: 'MOVIE' }]).status, 'not-found');
+  assert.equal(matching(anime, [{ ...title, format: 'OVA' }]).status, 'not-found');
+  assert.equal(matching(anime, [title, { ...title, id: 'duplicate' }]).status, 'ambiguous');
+});

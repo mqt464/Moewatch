@@ -1,3 +1,4 @@
+import { TextMotion } from './TextMotion';
 import { usePresence } from './motion';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -52,7 +53,7 @@ export function ProfileMenu() {
       const next = event.key === 'ArrowDown' ? (index + 1) % items.length : event.key === 'ArrowUp' ? (index - 1 + items.length) % items.length : event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1 : null;
       if (next !== null) { event.preventDefault(); items[next]?.focus(); }
     }}>
-      <button role="menuitem" tabIndex={-1} aria-disabled={!!user || loading || !configured || signingIn} className={user || loading || !configured || signingIn ? 'is-dimmed' : undefined} onClick={() => { if (!user && !loading && configured && !signingIn) login(); }}><LogIn aria-hidden="true" size={16} />{signingIn ? 'Signing in' : 'Sign in'}</button>
+      <button role="menuitem" tabIndex={-1} aria-disabled={!!user || loading || !configured || signingIn} className={user || loading || !configured || signingIn ? 'is-dimmed' : undefined} onClick={() => { if (!user && !loading && configured && !signingIn) login(); }}><LogIn aria-hidden="true" size={16} /><TextMotion kind="action">{signingIn ? 'Signing in' : 'Sign in'}</TextMotion></button>
       {user ? <a role="menuitem" tabIndex={-1} href={`https://anilist.co/user/${encodeURIComponent(user.name)}`} target="_blank" rel="noreferrer"><ExternalLink aria-hidden="true" size={16} />AniList profile</a> : <span role="menuitem" aria-disabled="true" className="is-dimmed"><ExternalLink aria-hidden="true" size={16} />AniList profile</span>}
       <div className="profile-menu-divider" role="separator" />
       <Link role="menuitem" tabIndex={-1} to="/settings"><Settings2 aria-hidden="true" size={16} />Settings</Link>

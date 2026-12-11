@@ -10,7 +10,7 @@ Only expose settings that provide value. Current categories:
 - Playback: audio, resume, automatic skips, and provider priority. The player settings panel contains only Provider and Server.
 - Subtitles: enabled state, size, background opacity, and live preview.
 - Downloads: storage usage, quality, host folder, simultaneous series, and storage limit. Downloads stop when disk space is low.
-- Accessibility: reduced motion, interface size, and keyboard shortcuts.
+- Accessibility: reduced motion and interface size.
 - Data: export/import, watch history clearing, and preference reset. Shared devices receive library and preference changes. Backups exclude credentials and downloaded media.
 - Sharing, desktop only: local network sharing, link pairing, per-device revocation, link reset, and background operation. Host-only routes reject remote actions.
 - About: package version and desktop update checks. Updates install only after the user clicks Install update.
@@ -35,3 +35,5 @@ Add a preference's default and validation in `src/preferences.ts`, expose it wit
 Buttons use icons with text, pink for primary actions, and muted red for destructive actions. Reuse the existing controls. Keep new elements aligned with the settings typography, spacing, and colors.
 
 Motion is limited to feedback. Buttons press at 160ms and switch thumbs move at 160ms with the existing ease-out token. Rows, profile content, previews, and category navigation do not stagger or animate on entry. Reduced motion removes press scaling and thumb movement.
+
+Text changes use TextMotion: word swaps at 130ms, action masks at 160ms, and numeric rolling at 130ms. Selectors, copy feedback, action labels, and short feedback messages use the shared controls. Inputs, errors, graphical switches, and drag handles keep their native behavior. Reduce text motion is independent while Reduced motion is off. Reduced motion turns it on and locks it; turning Reduced motion off leaves it on until the user changes it. System reduced motion also disables Torph. Disabled text unmounts the animated component and destroys its controller. Static labels do not load Torph until their first change. The imported module stays in the JavaScript module cache.

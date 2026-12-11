@@ -1,10 +1,11 @@
-import { anilist } from './infrastructure/anilist';
+import { anilist, type CacheGroup } from './infrastructure/anilist';
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { normalizeAnime } from '../src/catalog';
 import { accountStatuses, type AccountEntry, type AccountStatus } from '../shared/account';
+import { TtlCache } from './infrastructure/cache';
 import { ApiError } from './infrastructure/errors';
 
 type Session = { accessToken: string; expiresAt: number; user: { id: number; name: string; avatar: string } | null };
@@ -29,7 +30,11 @@ const setCookie = (response: ServerResponse, value: string) => {
 };
 const upstreamError = (status: number): ApiError => new ApiError(status === 429 ? 'RATE_LIMITED' : status >= 500 ? 'UPSTREAM_ERROR' : 'INVALID_REQUEST', status === 429 ? 'AniList rate limit reached; try again later' : 'AniList could not complete the request', status === 429 ? 429 : status >= 500 ? 502 : 400);
 
+const libraryMediaFields = 'id title { english romaji native } description coverImage { extraLarge large } bannerImage startDate { year } format episodes duration averageScore popularity genres status studios(isMain: true) { nodes { name } } characters(perPage: 12, sort: ROLE) { edges { role node { name { full } image { large } } } } relations { edges { relationType node { id type isAdult title { english romaji } coverImage { large } } } }';
+
 export class AccountService {
+  private libraryDetails = new TtlCache<Map<number, AccountEntry['anime']>>(16, 3 * 60_000);
+  private favouritePages = new TtlCache<Map<number, { nodes: { id: number }[]; pageInfo: { hasNextPage: boolean } }>>(64, 3 * 60_000);
   private sessions = new Map<string, Session>();
   private states = new Map<string, OAuthState>();
   private loaded = false;
@@ -161,8 +166,8 @@ export class AccountService {
     if (!session) throw new ApiError('INVALID_REQUEST', 'Sign in with AniList first', 401);
     return session;
   }
-  private async graph<T>(session: Session, query: string, variables: Record<string, unknown>, signal: AbortSignal, fresh = false): Promise<T> {
-    const response = await anilist.request(query, variables, { signal, token: session.accessToken, fresh, ttlMs: query.includes('recommendations(') ? 30 * 60_000 : 3 * 60_000 });
+  private async graph<T>(session: Session, query: string, variables: Record<string, unknown>, signal: AbortSignal, fresh = false, group?: CacheGroup, publicRead = false): Promise<T> {
+    const response = await anilist.request(query, variables, { signal, token: publicRead ? undefined : session.accessToken, fresh, group, ttlMs: query.includes('recommendations(') ? 30 * 60_000 : 3 * 60_000 });
     if (response.status === 401) { session.expiresAt = 0; this.prune(); this.saveSessions(); throw new ApiError('INVALID_REQUEST', 'AniList session expired; sign in again', 401); }
     if (response.status === 404) throw new ApiError('NOT_FOUND', 'AniList list entry not found', 404);
     if (!response.ok) throw upstreamError(response.status);
@@ -222,13 +227,32 @@ export class AccountService {
   async list(request: IncomingMessage, signal: AbortSignal): Promise<AccountEntry[]> {
     const session = this.requireSession(request); const user = (await this.status(request)).user;
     if (!user) throw new ApiError('UNAVAILABLE', 'AniList account unavailable', 502);
-    if (request.headers['x-moewatch-refresh'] === '1') anilist.expire(session.accessToken);
-    const entries: AccountEntry[] = [];
-    for (let page = 1; page <= 100; page++) {
-      const data = await this.graph<{ Page: { pageInfo: { hasNextPage: boolean }; mediaList: any[] } }>(session, `query ($userId: Int!, $page: Int!) { Page(page: $page, perPage: 50) { pageInfo { hasNextPage } mediaList(userId: $userId, type: ANIME, sort: UPDATED_TIME_DESC) { id mediaId status progress updatedAt media { id title { english romaji native } description coverImage { extraLarge large } bannerImage startDate { year } format episodes duration averageScore popularity genres status studios(isMain: true) { nodes { name } } characters(perPage: 12, sort: ROLE) { edges { role node { name { full } image { large } } } } relations { edges { relationType node { id type isAdult title { english romaji } coverImage { large } } } } } } } }`, { userId: user.id, page }, signal, request.headers['x-moewatch-refresh'] === '1');
-      if (!Array.isArray(data.Page.mediaList)) throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid list', 502);
-      entries.push(...data.Page.mediaList.map(item => ({ id: item.id, mediaId: item.mediaId, status: item.status, progress: item.progress ?? 0, updatedAt: item.updatedAt, anime: normalizeAnime(item.media) })));
-      if (!data.Page.pageInfo.hasNextPage) return entries;
+    if (request.headers['x-moewatch-refresh'] === '1') anilist.expire(session.accessToken, 'library');
+    const entries = new Map<number, AccountEntry>();
+    for (let chunk = 1; chunk <= 100; chunk++) {
+      const fetchChunk = (details: boolean) => this.graph<{ MediaListCollection: { hasNextChunk: boolean; lists: { entries: { id: number; mediaId: number; status: AccountStatus; progress: number; updatedAt: number; media: Parameters<typeof normalizeAnime>[0] }[] }[] } }>(session,
+        `query ($userId: Int!, $chunk: Int!, $details: Boolean!) { MediaListCollection(userId: $userId, type: ANIME, chunk: $chunk, perChunk: 500, sort: UPDATED_TIME_DESC) { hasNextChunk lists { entries { id mediaId status progress updatedAt media { id ... @include(if: $details) { ${libraryMediaFields} } } } } } }`,
+        { userId: user.id, chunk, details }, signal, request.headers['x-moewatch-refresh'] === '1' || details && request.headers['x-moewatch-metadata-refresh'] === '0', 'library');
+      const detailsKey = createHash('sha256').update(session.accessToken).digest('hex') + ':' + user.id + ':' + chunk;
+      const cached = this.libraryDetails.get(detailsKey);
+      let full = request.headers['x-moewatch-metadata-refresh'] !== '0' || !cached;
+      let data = await fetchChunk(full);
+      if (!full && data.MediaListCollection?.lists?.some(list => list.entries?.some(item => !cached?.has(item.mediaId)))) { full = true; data = await fetchChunk(true); }
+      const collection = data.MediaListCollection;
+      if (!collection || !Array.isArray(collection.lists) || typeof collection.hasNextChunk !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid list', 502);
+      const details = new Map<number, AccountEntry['anime']>();
+      // Custom lists can repeat entries or contain titles hidden from status lists.
+      for (const list of collection.lists) {
+        if (!Array.isArray(list.entries)) throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid list', 502);
+        for (const item of list.entries) {
+          const anime = full ? normalizeAnime(item.media) : cached?.get(item.mediaId);
+          if (!anime) throw new ApiError('UPSTREAM_ERROR', 'AniList returned invalid metadata', 502);
+          details.set(item.mediaId, anime);
+          entries.set(item.mediaId, { id: item.id, mediaId: item.mediaId, status: item.status, progress: item.progress ?? 0, updatedAt: item.updatedAt, anime });
+        }
+      }
+      if (full) this.libraryDetails.set(detailsKey, details);
+      if (!collection.hasNextChunk) return [...entries.values()].sort((a, b) => b.updatedAt - a.updatedAt || a.mediaId - b.mediaId);
     }
     throw new ApiError('UPSTREAM_ERROR', 'AniList list exceeded the pagination limit', 502);
   }
@@ -237,7 +261,7 @@ export class AccountService {
     if (!input || typeof input !== 'object') throw new ApiError('INVALID_REQUEST', 'Invalid list entry', 400);
     const value = input as Record<string, unknown>; const mediaId = value.mediaId as number; const progress = value.progress as number; const status = value.status as AccountStatus;
     if (!Number.isSafeInteger(mediaId) || mediaId <= 0 || mediaId > 2147483647 || !Number.isSafeInteger(progress) || progress < 0 || progress > 2147483647 || !accountStatuses.includes(status)) throw new ApiError('INVALID_REQUEST', 'Invalid mediaId, status or progress', 400);
-    const data = await this.graph<{ SaveMediaListEntry: any }>(this.requireSession(request), `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress) { id mediaId status progress updatedAt media { id title { english romaji native } description coverImage { extraLarge large } bannerImage startDate { year } format episodes duration averageScore popularity genres status studios(isMain: true) { nodes { name } } characters(perPage: 12, sort: ROLE) { edges { role node { name { full } image { large } } } } relations { edges { relationType node { id type isAdult title { english romaji } coverImage { large } } } } } } }`, { mediaId, status, progress }, signal);
+    const data = await this.graph<{ SaveMediaListEntry: any }>(this.requireSession(request), `mutation ($mediaId: Int!, $status: MediaListStatus!, $progress: Int!) { SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress) { id mediaId status progress updatedAt media { ${libraryMediaFields} } } }`, { mediaId, status, progress }, signal, false, 'library');
     const item = data.SaveMediaListEntry; return { id: item.id, mediaId: item.mediaId, status: item.status, progress: item.progress ?? 0, updatedAt: item.updatedAt, anime: normalizeAnime(item.media) };
   }
   async remove(request: IncomingMessage, mediaId: number, signal: AbortSignal): Promise<void> {
@@ -245,9 +269,9 @@ export class AccountService {
     const session = this.requireSession(request); const user = (await this.status(request)).user;
     if (!user) throw new ApiError('UNAVAILABLE', 'AniList account unavailable', 502);
     try {
-      const found = await this.graph<{ MediaList: { id: number } | null }>(session, 'query ($userId: Int!, $mediaId: Int!) { MediaList(userId: $userId, mediaId: $mediaId, type: ANIME) { id } }', { userId: user.id, mediaId }, signal);
+      const found = await this.graph<{ MediaList: { id: number } | null }>(session, 'query ($userId: Int!, $mediaId: Int!) { MediaList(userId: $userId, mediaId: $mediaId, type: ANIME) { id } }', { userId: user.id, mediaId }, signal, false, 'library');
       if (!found.MediaList) return;
-      await this.graph(session, 'mutation ($id: Int!) { DeleteMediaListEntry(id: $id) { deleted } }', { id: found.MediaList.id }, signal);
+      await this.graph(session, 'mutation ($id: Int!) { DeleteMediaListEntry(id: $id) { deleted } }', { id: found.MediaList.id }, signal, false, 'library');
     } catch (error) {
       if (!(error instanceof ApiError) || error.code !== 'NOT_FOUND') throw error;
     }
@@ -255,17 +279,32 @@ export class AccountService {
   async favourite(request: IncomingMessage, mediaId: number, signal: AbortSignal, desired?: unknown): Promise<{ isFavourite: boolean; isFavouriteBlocked: boolean }> {
     await this.assertAccount(request);
     const session = this.requireSession(request);
+    const scope = createHash('sha256').update(session.accessToken).digest('hex');
+    if (desired !== undefined) this.favouritePages.delete(scope);
+    let pages = this.favouritePages.get(scope);
+    if (!pages) { pages = new Map(); this.favouritePages.set(scope, pages); }
     const read = async () => {
       // Media.isFavourite can lag behind a successful toggle; read membership from the viewer's list.
       for (let page = 1; page <= 100; page++) {
-        const data = await this.graph<{
-          Media: { isFavouriteBlocked: boolean } | null;
-          Viewer: { favourites: { anime: { nodes: { id: number }[]; pageInfo: { hasNextPage: boolean } } } };
-        }>(session, 'query FavouriteState($id: Int!, $page: Int!) { Media(id: $id, type: ANIME) { isFavouriteBlocked } Viewer { favourites { anime(page: $page, perPage: 50) { nodes { id } pageInfo { hasNextPage } } } } }', { id: mediaId, page }, signal, desired !== undefined);
-        const anime = data.Viewer?.favourites?.anime;
-        if (!data.Media || typeof data.Media.isFavouriteBlocked !== 'boolean' || !Array.isArray(anime?.nodes) || typeof anime.pageInfo?.hasNextPage !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid favourite state', 502);
+        let anime = pages.get(page);
+        let blockedState: boolean | undefined;
+        if (!anime) {
+          const data = await this.graph<{
+            Media: { isFavouriteBlocked: boolean } | null;
+            Viewer: { favourites: { anime: { nodes: { id: number }[]; pageInfo: { hasNextPage: boolean } } } };
+          }>(session, 'query FavouriteState($id: Int!, $page: Int!) { Media(id: $id, type: ANIME) { isFavouriteBlocked } Viewer { favourites { anime(page: $page, perPage: 50) { nodes { id } pageInfo { hasNextPage } } } } }', { id: mediaId, page }, signal, desired !== undefined, 'favourites');
+          anime = data.Viewer?.favourites?.anime;
+          if (!data.Media || typeof data.Media.isFavouriteBlocked !== 'boolean' || !Array.isArray(anime?.nodes) || typeof anime.pageInfo?.hasNextPage !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid favourite state', 502);
+          blockedState = data.Media.isFavouriteBlocked;
+          pages.set(page, anime);
+        }
         const isFavourite = anime.nodes.some(item => item.id === mediaId);
-        if (isFavourite || !anime.pageInfo.hasNextPage) return { isFavourite, isFavouriteBlocked: data.Media.isFavouriteBlocked };
+        if (isFavourite || !anime.pageInfo.hasNextPage) {
+          if (blockedState !== undefined) return { isFavourite, isFavouriteBlocked: blockedState };
+          const blocked = await this.graph<{ Media: { isFavouriteBlocked: boolean } | null }>(session, 'query FavouriteBlocked($id: Int!) { Media(id: $id, type: ANIME) { isFavouriteBlocked } }', { id: mediaId }, signal, desired !== undefined, 'favourites');
+          if (!blocked.Media || typeof blocked.Media.isFavouriteBlocked !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid favourite state', 502);
+          return { isFavourite, isFavouriteBlocked: blocked.Media.isFavouriteBlocked };
+        }
       }
       throw new ApiError('UPSTREAM_ERROR', 'AniList favourites exceeded the pagination limit', 502);
     };
@@ -273,13 +312,14 @@ export class AccountService {
     const current = await read();
     if (typeof desired !== 'boolean' || current.isFavourite === desired) return current;
     if (desired && current.isFavouriteBlocked) throw new ApiError('INVALID_REQUEST', 'This anime cannot be favourited on AniList', 400);
-    await this.graph(session, 'mutation ($id: Int!) { ToggleFavourite(animeId: $id) { __typename } }', { id: mediaId }, signal);
+    await this.graph(session, 'mutation ($id: Int!) { ToggleFavourite(animeId: $id) { __typename } }', { id: mediaId }, signal, false, 'favourites');
+    this.favouritePages.delete(scope);
     // A successful mutation confirms the change; a follow-up read must not undo it.
     return { ...current, isFavourite: desired };
   }
   async discussionQuery(request: IncomingMessage, query: string, variables: Record<string, unknown>, signal: AbortSignal) {
     const session = this.session(request);
-    if (session) return this.graph<unknown>(session, query, variables, signal);
+    if (session) return this.graph<unknown>(session, query, variables, signal, false, 'discussions');
     const response = await anilist.request(query, variables, { signal, ttlMs: 60000 });
     if (!response.ok) throw upstreamError(response.status);
     const body = await response.json();
@@ -289,7 +329,7 @@ export class AccountService {
   async likeDiscussion(request: IncomingMessage, input: unknown, signal: AbortSignal) {
     await this.assertAccount(request);
     if (!input || typeof input !== 'object' || !('id' in input) || typeof input.id !== 'number' || !Number.isSafeInteger(input.id) || input.id <= 0 || input.id > 2147483647 || !('type' in input) || (input.type !== 'THREAD' && input.type !== 'THREAD_COMMENT')) throw new ApiError('INVALID_REQUEST', 'Invalid discussion like', 400);
-    const data = await this.graph<{ ToggleLikeV2: { likeCount: number; isLiked: boolean } }>(this.requireSession(request), 'mutation ($id: Int!, $type: LikeableType!) { ToggleLikeV2(id: $id, type: $type) { ... on Thread { likeCount isLiked } ... on ThreadComment { likeCount isLiked } } }', { id: input.id, type: input.type }, signal);
+    const data = await this.graph<{ ToggleLikeV2: { likeCount: number; isLiked: boolean } }>(this.requireSession(request), 'mutation ($id: Int!, $type: LikeableType!) { ToggleLikeV2(id: $id, type: $type) { ... on Thread { likeCount isLiked } ... on ThreadComment { likeCount isLiked } } }', { id: input.id, type: input.type }, signal, false, 'discussions');
     if (!data.ToggleLikeV2 || !Number.isSafeInteger(data.ToggleLikeV2.likeCount) || typeof data.ToggleLikeV2.isLiked !== 'boolean') throw new ApiError('UPSTREAM_ERROR', 'AniList returned an invalid like state', 502);
     return data.ToggleLikeV2;
   }
@@ -297,14 +337,14 @@ export class AccountService {
     await this.assertAccount(request);
     const session = this.requireSession(request);
     const favourites = await this.graph<{ Viewer: { favourites: { anime: { nodes: { id: number }[] } } } }>(session,
-      'query { Viewer { favourites { anime(perPage: 10) { nodes { id } } } } }', {}, signal);
+      'query { Viewer { favourites { anime(perPage: 10) { nodes { id } } } } }', {}, signal, false, 'favourites');
     const favouriteIds = new Set(favourites.Viewer.favourites.anime.nodes.map(item => item.id));
     const ids = [...new Set([...favouriteIds, ...seeds])].slice(0, 10).sort((a, b) => a - b);
     if (!ids.length) return [];
     type Media = Parameters<typeof normalizeAnime>[0];
     const fields = 'id type isAdult title { english romaji native } description coverImage { extraLarge large } bannerImage startDate { year } format episodes duration averageScore popularity genres status';
     const data = await this.graph<Record<string, { recommendations: { nodes: { rating: number; mediaRecommendation: (Media & { type: string }) | null }[] } } | null>>(session,
-      `query { ${ids.map(id => `seed${id}: Media(id: ${id}, type: ANIME) { recommendations(perPage: 20, sort: RATING_DESC) { nodes { rating mediaRecommendation { ${fields} } } } }`).join(' ')} }`, {}, signal);
+      `query { ${ids.map(id => `seed${id}: Media(id: ${id}, type: ANIME) { recommendations(perPage: 20, sort: RATING_DESC) { nodes { rating mediaRecommendation { ${fields} } } } }`).join(' ')} }`, {}, signal, false, 'recommendations', true);
     const ranked = new Map<number, { anime: ReturnType<typeof normalizeAnime>; score: number }>();
     for (const id of ids) {
       for (const recommendation of data[`seed${id}`]?.recommendations.nodes ?? []) {

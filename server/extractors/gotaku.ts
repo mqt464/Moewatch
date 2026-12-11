@@ -76,7 +76,7 @@ export type GotakuManifest = {
   segmentBytes: 8192;
 };
 
-const playlistPath = /^\/p\/\d+\/\d{10}\/([A-Za-z0-9_-]{22})\/[A-Za-z0-9_-]+$/;
+export const gotakuPlaylistPath = /^\/p\/\d+\/\d{10}\/([A-Za-z0-9_-]{22})\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9_-]+)?$/;
 const segmentPath = /^\/s\/\d+\/([A-Za-z0-9_-]+)(?:\.[A-Za-z0-9]+)?$/;
 
 export function decodeGotakuManifest(encoded: string, nonce: Buffer): GotakuManifest {
@@ -90,9 +90,9 @@ export function decodeGotakuManifest(encoded: string, nonce: Buffer): GotakuMani
     const token = data?.token;
     const expiresAt = data?.expiresAt;
     const obf = record(data?.obf);
-    if (!source || !source.hostname.endsWith('.top') || !playlistPath.test(source.pathname) ||
+    if (!source || !/\.(top|space)$/.test(source.hostname) || !gotakuPlaylistPath.test(source.pathname) ||
         typeof seed !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(seed) ||
-        typeof token !== 'string' || playlistPath.exec(source.pathname)?.[1] !== token ||
+        typeof token !== 'string' || gotakuPlaylistPath.exec(source.pathname)?.[1] !== token ||
         typeof expiresAt !== 'number' || !Number.isSafeInteger(expiresAt) || expiresAt <= 0 || expiresAt > 9_999_999_999 ||
         obf?.version !== 1 || obf.segmentBytes !== 8192) throw Error('Unknown media format');
     return { source: source.href, keySeed: seed, token, expiresAt: expiresAt * 1000, segmentBytes: obf.segmentBytes };
@@ -102,7 +102,7 @@ export function decodeGotakuManifest(encoded: string, nonce: Buffer): GotakuMani
 }
 
 export function decodeGotakuPlaylist(packet: Buffer, url: URL, manifest: Pick<GotakuManifest, 'keySeed'>): string {
-  const token = playlistPath.exec(url.pathname)?.[1];
+  const token = gotakuPlaylistPath.exec(url.pathname)?.[1];
   if (!token) throw unsupported('Invalid Gotaku playlist URL');
   try {
     const key = derive(Buffer.from(manifest.keySeed, 'base64url'), token, 'pl|v1');

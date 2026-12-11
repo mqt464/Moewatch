@@ -14,7 +14,7 @@ test('missing, malformed and invalid preferences recover to defaults', () => {
 });
 
 test('supported preferences survive serialization without extra properties', () => {
-  const preferences = { ...defaultPreferences, showYears: false, reduceMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true };
+  const preferences = { ...defaultPreferences, showYears: false, reduceMotion: true, reduceTextMotion: true, provider: 'anikoto' as const, audio: 'dub' as const, subtitles: true, volume: 0.35, muted: true };
   assert.deepEqual(readPreferences(JSON.stringify({ ...preferences, unknown: 'ignored' })), preferences);
 });
 
@@ -90,3 +90,10 @@ test('removed theme and accent choices restore dark and pink for saved preferenc
     assert.equal(preferences.accentColor, 'pink');
   }
 });
+
+ test('text motion is independent unless reduced motion is on', () => {
+  assert.equal(readPreferences('{"reduceTextMotion":true}').reduceTextMotion, true);
+  assert.equal(readPreferences('{"reduceTextMotion":"true"}').reduceTextMotion, false);
+  assert.equal(readPreferences('{"reduceMotion":true,"reduceTextMotion":false}').reduceTextMotion, true);
+  assert.equal(readPreferences('{"reduceMotion":false,"reduceTextMotion":false}').reduceTextMotion, false);
+ });

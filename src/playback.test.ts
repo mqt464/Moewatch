@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { availableEpisodes, playbackAudio, providerUnavailable } from './playback/availability';
-import { canResume } from './playback/Player';
+import { canResume } from './playback/watchSession';
 import type { AvailabilityResponse } from '../shared/api';
 import { providerIds } from '../shared/api';
 

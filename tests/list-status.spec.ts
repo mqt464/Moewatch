@@ -124,6 +124,7 @@ test('connected status selection updates AniList through the sync API', async ({
   const anime = curated.find(a => a.id === 154587)!;
   let entry = { id: 1, mediaId: anime.id, anime, progress: 2, status: 'CURRENT', updatedAt: 1 };
   let written: Record<string, unknown> | undefined;
+  let reads = 0;
   await page.route('**/api/v1/**', route => route.abort());
   await page.route('**/api/v1/account', route => route.fulfill({ json: { configured: true, user: { id: 42, name: 'Test', avatar: '' } } }));
   await page.route('**/api/v1/account/list', route => {
@@ -132,6 +133,7 @@ test('connected status selection updates AniList through the sync API', async ({
       entry = { ...entry, status: String(written!.status), progress: Number(written!.progress) };
       return route.fulfill({ json: { entry } });
     }
+    reads++;
     return route.fulfill({ json: { entries: [entry] } });
   });
   await page.goto('/anime/154587');
@@ -141,6 +143,35 @@ test('connected status selection updates AniList through the sync API', async ({
   await expect.poll(() => written?.status).toBe('COMPLETED');
   expect(written?.progress).toBe(anime.episodes);
   await expect(status).toHaveAttribute('value', 'COMPLETED');
+  await expect.poll(() => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}').pending || {}).length)).toBe(0);
+  expect(reads).toBe(2, 'initial import and pre-edit conflict check, without a post-write full read');
+});
+
+test('a later failed write retains earlier acknowledgements and the unsent edit', async ({ page }) => {
+  const entries = curated.slice(0, 2).map((anime, index) => ({ id: index + 1, mediaId: anime.id, anime, progress: 2, status: 'CURRENT', updatedAt: 1 })).sort((a, b) => a.mediaId - b.mediaId);
+  await page.route('**/api/v1/**', route => route.abort());
+  await page.route('**/api/v1/account', route => route.fulfill({ json: { configured: true, user: { id: 42, name: 'Test', avatar: '' } } }));
+  await page.addInitScript(entries => {
+    localStorage.setItem('moewatch-anilist-42-v1', JSON.stringify({
+      entries, library: { saved: entries.map(entry => entry.anime), progress: [] }, lastSynced: null,
+      pending: Object.fromEntries(entries.map(entry => [entry.mediaId, { mediaId: entry.mediaId, status: 'CURRENT', progress: 3, edited: Date.now() }])),
+    }));
+  }, entries);
+  await page.route('**/api/v1/account/list', route => {
+    if (route.request().method() === 'PUT') {
+      const input = route.request().postDataJSON();
+      if (input.mediaId === entries[1].mediaId) return route.fulfill({ status: 502, json: { error: { message: 'Simulated save failure' } } });
+      entries[0] = { ...entries[0], progress: 3 };
+      return route.fulfill({ json: { entry: entries[0] } });
+    }
+    return route.fulfill({ json: { entries } });
+  });
+  await page.goto('/settings/account');
+  await expect(page.getByText('Simulated save failure', { exact: true })).toBeVisible();
+  const state = await page.evaluate(() => JSON.parse(localStorage.getItem('moewatch-anilist-42-v1') || '{}'));
+  expect(state.pending[entries[0].mediaId]).toBeUndefined();
+  expect(state.pending[entries[1].mediaId].progress).toBe(3);
+  expect(state.entries.find((entry: { mediaId: number }) => entry.mediaId === entries[0].mediaId).progress).toBe(3);
 });
 
 test('clearing connected history stays cleared after sync and reload', async ({ page }) => {

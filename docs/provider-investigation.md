@@ -95,3 +95,38 @@ ani.pm's catalogue and bootstrap work directly. Settlar session and media reques
 The Windows desktop build now packages its verified Chromium revision. The runtime uses standard-library CDP pipes, an isolated temporary profile, sandboxed hidden targets, pinned public addresses and a fixed host allowlist. It adds no Playwright production dependency or challenge solver. Miruro and ani.pm enable automatically when that browser is available. Both providers returned live proxied Frieren playlists from the compiled Windows sidecar. The shared media proxy retains DNS validation and opaque URLs for playback and download reads. Media decryption keys never enter playback JSON or saved download metadata.
 
 Deterministic coverage includes malformed encrypted payloads, unsafe embeds, cancellation, separate dub servers, unknown catalogue audio, encrypted playlist decoding, segment chunk/range boundaries, local audio selection and saved-file playback. Live probes remain under the ignored `artifacts/*-investigation` directories. They do not store session keys or signed URLs in these notes.
+
+## December 10, 2026: DanMachi V episode 2 fixes
+
+Reproduced with AniList ID 170732 and episode 2. Three integration defects were fixed at their shared call sites:
+
+- AniKoto, AniZone and KickAssAnime classified the 2024 season as TV while AniList classified it as ONA. The shared matcher rejected the otherwise exact title and year. TV and ONA now match as series, while movie/OVA separation, year checks and ambiguity handling remain intact.
+- Gotaku changed its authenticated source URL to a `.space` CDN with an additional playlist path component. The manifest validator, playlist decoder and media proxy now share the current path parser. Manifest authentication, token binding, HTTPS validation and public-address checks remain enforced. Legacy paths remain supported.
+- mKissa uses client build 194. The adapter still used build 193 and a mirror origin. The current public client changes the mask, bootstrap HMAC prefix, field order and origin. The adapter now implements that protocol directly. No browser session, CAPTCHA solver, provider substitution or browser extraction fallback was added. The stale request had returned NEED_CAPTCHA. The corrected request returns source lists directly.
+
+Each regression test failed before its corresponding fix. Deterministic coverage includes current and legacy Gotaku URLs, invalid path/host/token combinations, HLS decoding, masked segment ranges, mKissa authenticated requests, source identity, audio separation and verification errors.
+
+Live episode 2 validation through the actual Moewatch page passed:
+
+| Provider | Decoded playback | Seek to five minutes |
+| --- | --- | --- |
+| AniKoto | Sub and dub | Passed both |
+| Re:Anime | Sub and dub | Passed both |
+| Miruro | Sub and dub | Passed both |
+| ani.pm | Sub and dub | Passed both |
+| AniZone | Sub and dub | Passed both |
+| KickAssAnime | Sub | Passed |
+| Gotaku | Sub and dub | Passed both |
+| mKissa | Sub and dub | Passed both |
+
+Gotaku sub and dub both decoded at 640x360. Complete downloads were 73,824,651 and 71,801,959 bytes. Both saved copies decoded with streaming requests blocked and upstream matching disabled.
+
+mKissa sub and dub both decoded at 1920x1080. Complete MP4 downloads were 236,176,031 and 251,202,121 bytes. Both saved copies decoded with streaming requests blocked and upstream matching disabled.
+
+The compiled Windows sidecar successfully resolved episode 2 and served a decoded Gotaku HLS playlist and an mKissa MP4 byte range. The app installer was not rebuilt or installed.
+
+A fresh integration health run passed for all eight providers. Miruro and ani.pm homepage probes still return browser challenges. These website warnings are accurate and separate from their working playback integrations. The two groups of six settings bars represent integration and website reachability. Sample health checks do not establish catalogue-wide availability.
+
+The shared browser failed twice to produce screenshot frames. Local Chromium provided the decoded playback checks. The Node 26.13.0 multi-provider test process twice emitted an unhandled Undici HTTP/2 socket idle error. The remaining checks passed using Bun, the packaged sidecar runtime. No global exception suppression was added; Node 26 runner compatibility remains unverified.
+
+Validation: 255 tests passed, 2 skipped, no failures. Production frontend build and compiled Windows sidecar build passed. Live scripts are retained under ignored `work` and `artifacts/gotaku-investigation` directories. Keys and signed media URLs are excluded from this report.

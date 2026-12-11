@@ -6,7 +6,7 @@ import { once } from 'node:events';
 import { Readable } from 'node:stream';
 import { ApiError } from './errors';
 import type { MediaEncryption } from '../../shared/api';
-import { decodeGotakuPlaylist, decodeGotakuSegment } from '../extractors/gotaku';
+import { decodeGotakuPlaylist, decodeGotakuSegment, gotakuPlaylistPath } from '../extractors/gotaku';
 import { directProviderRequest } from './provider-http';
 import { validated } from './network';
 
@@ -108,7 +108,7 @@ export function preparePlaylist(text: string, options: PlaylistOptions): string 
 
 export function mediaAssetKind(url: URL, type: string, options: PlaylistOptions): 'playlist' | 'gotaku-segment' | 'binary' {
   if (options.mediaEncryption?.type === 'gotaku') {
-    if (/^\/p\/\d+\/\d{10}\/[A-Za-z0-9_-]{22}\/[A-Za-z0-9_-]+$/.test(url.pathname)) return 'playlist';
+    if (gotakuPlaylistPath.test(url.pathname)) return 'playlist';
     if (/^\/s\/\d+\/[A-Za-z0-9_-]+(?:\.[A-Za-z0-9]+)?$/.test(url.pathname)) return 'gotaku-segment';
   }
   return options.hls === true || url.pathname.toLowerCase().endsWith('.m3u8') || /mpegurl/i.test(type) ? 'playlist' : 'binary';

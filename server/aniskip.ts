@@ -1,8 +1,9 @@
 import type { SkipTimesResponse } from '../shared/api';
 import { TtlCache } from './infrastructure/cache';
+import { anilist } from './infrastructure/anilist';
 
 // AniSkip uses MAL IDs; never pass an AniList ID as a fallback.
-export function createSkipService(request: typeof fetch = fetch) {
+export function createSkipService(request: typeof fetch = fetch, knownMalId: (id: number) => number | undefined = () => undefined) {
   const ids = new TtlCache<number | null>(256, 24 * 60 * 60_000);
   const times = new TtlCache<SkipTimesResponse>(512, 60 * 60_000);
   return async (animeId: number, episode: number, duration: number, parent: AbortSignal): Promise<SkipTimesResponse> => {
@@ -11,9 +12,9 @@ export function createSkipService(request: typeof fetch = fetch) {
     if (cached) return cached;
     const signal = AbortSignal.any([parent, AbortSignal.timeout(6000)]);
     try {
-      let malId = ids.get(String(animeId));
+      let malId = knownMalId(animeId) ?? ids.get(String(animeId));
       if (malId === undefined) {
-        const response = await request('https://graphql.anilist.co', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ query: 'query ($id: Int!) { Media(id: $id, type: ANIME) { idMal } }', variables: { id: animeId } }), signal });
+        const response = await anilist.request('query ($id: Int!) { Media(id: $id, type: ANIME) { idMal } }', { id: animeId }, { signal, ttlMs: 24 * 60 * 60_000 });
         if (!response.ok) throw new Error('Mapping unavailable');
         const body = await response.json();
         if (body.errors || !body.data?.Media) throw new Error('Mapping unavailable');

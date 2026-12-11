@@ -1,3 +1,6 @@
+import { before as beforePacing, mock as pacingMock } from 'node:test';
+import { anilist as pacedAniList } from '../infrastructure/anilist';
+beforePacing(() => { pacingMock.method(pacedAniList.limiter, 'run', (run: () => Promise<Response>) => run()); });
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import type { AddressInfo } from 'node:net';
@@ -53,8 +56,8 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
     if (url === 'https://anilist.co/api/v2/oauth/token') { exchanges++; const body = JSON.parse(String(init?.body)); assert.equal(body.redirect_uri, `${root}/callback`); return Response.json({ access_token: 'private-token', expires_in: 3600 }); }
     if (url === 'https://graphql.anilist.co') {
       graphReads++;
-      assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer private-token');
       const body = JSON.parse(String(init?.body));
+      assert.equal(new Headers(init?.headers).get('Authorization'), body.query.includes('recommendations(perPage:') ? null : 'Bearer private-token');
       if (body.query.includes('query FavouriteState')) return Response.json({ data: {
         Media: { isFavouriteBlocked: false },
         Viewer: { favourites: { anime: {

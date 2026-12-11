@@ -1,3 +1,6 @@
+import { before as beforePacing, mock as pacingMock } from 'node:test';
+import { anilist as pacedAniList } from '../infrastructure/anilist';
+beforePacing(() => { pacingMock.method(pacedAniList.limiter, 'run', (run: () => Promise<Response>) => run()); });
 import assert from 'node:assert/strict';
 import { mock, test } from 'node:test';
 import { createAniListCatalog } from '../catalog/anilist';

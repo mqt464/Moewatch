@@ -1,8 +1,8 @@
-﻿import assert from 'node:assert/strict';
+import assert from 'node:assert/strict';
 import { createCipheriv, createDecipheriv, createHash, hkdfSync } from 'node:crypto';
 import test from 'node:test';
 import { deflateSync } from 'node:zlib';
-import { decodeGotakuApi, decodeGotakuPlaylist, decodeGotakuSegment, gotakuEmbedUrl, gotakuManifestAttributes } from '../extractors/gotaku';
+import { decodeGotakuApi, decodeGotakuManifest, decodeGotakuPlaylist, decodeGotakuSegment, gotakuEmbedUrl, gotakuManifestAttributes } from '../extractors/gotaku';
 import { idDecode } from './common';
 import fixture from './fixtures/gotaku.json';
 import { gotaku, resolveGotakuServer } from './gotaku';
@@ -20,7 +20,7 @@ const packet = (value: unknown) => Buffer.concat([Buffer.of(10), seal(deflateSyn
 const playerKey = Buffer.from('458e5403c40a73332706df406193dd6b040a2ea97a6bb59b52b294a61006e6ef', 'hex');
 const seed = Buffer.alloc(32, 11);
 const token = 'f'.repeat(22);
-const source = `https://fixture.example.top/p/1/2000000000/${token}/master`;
+const source = `https://signal-56.mildforest61.space/p/1/2000000000/${token}/master/signature`;
 const stamp = '1999999999.fixture_stamp_token';
 const embed = `<body data-manifest-base="https://gotakuplay.nl/embed/313630/manifest" data-manifest-stamp="${stamp}">`;
 
@@ -115,5 +115,17 @@ test('decrypts extensionless HLS and segment ranges across the clear boundary', 
   assert.deepEqual(decodeGotakuSegment(encrypted, url, 0, manifest), clear);
   for (const offset of [17, 8177, 8200]) {
     assert.deepEqual(decodeGotakuSegment(encrypted.subarray(offset), url, offset, manifest), clear.subarray(offset));
+  }
+});
+
+
+
+test('validates current and legacy authenticated manifest URLs and token binding', () => {
+  const nonce = Buffer.alloc(16, 3);
+  const encode = (source: string, selectedToken = token) => seal(Buffer.from(JSON.stringify({ source, keySeed: seed.toString('base64url'), token: selectedToken, expiresAt: 2000000000, obf: { version: 1, segmentBytes: 8192 } })), derive(playerKey, nonce, 'manifest-resp|v1')).toString('base64url');
+  const legacy = `https://fixture.example.top/p/1/2000000000/${token}/master`;
+  for (const url of [source, legacy]) assert.equal(decodeGotakuManifest(encode(url), nonce).source, url);
+  for (const url of [source + '/extra', source.replace('.space', '.invalid'), source.replace('https:', 'http:'), source.replace(token, 'b'.repeat(22))]) {
+    assert.throws(() => decodeGotakuManifest(encode(url), nonce), { code: 'UNSUPPORTED_MEDIA' });
   }
 });

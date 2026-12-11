@@ -1,3 +1,6 @@
+import { notify, notifyError, useActionNotification } from '../notifications';
+import { toast } from 'sonner';
+import { TextMotion } from '../TextMotion';
 import { useSyncExternalStore } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { check, type Update } from '@tauri-apps/plugin-updater';
@@ -26,24 +29,27 @@ export async function installDesktopUpdate() {
  if (!pending || busy) return;
  busy = true;
  message = 'Downloading update...';
+ notify('Downloading update…', { id: 'desktop-install', duration: Infinity });
  publish();
   try {
-    await pending.downloadAndInstall(event => { if (event.event === 'Finished') { message = 'Installing update...'; publish(); } });
+    await pending.downloadAndInstall(event => { if (event.event === 'Finished') { message = 'Installing update...'; notify('Installing update…', { id: 'desktop-install', duration: Infinity }); publish(); } });
     await relaunch();
-  } catch { message = 'Update failed. Try again.'; }
+    toast.dismiss('desktop-install');
+  } catch (error) { message = ''; notifyError(error, 'Update failed. Try again.', { label: 'Retry', onClick: event => { event.preventDefault(); void installDesktopUpdate(); } }, 'desktop-install'); }
   finally { busy = false; publish(); }
 }
 export function DesktopUpdates() {
  const { status, available, busy: isBusy } = useDesktopUpdates();
+ const notification = useActionNotification('desktop-check', action);
  async function action() {
   if (pending) return installDesktopUpdate();
   if (busy) return;
   busy = true;
   message = 'Checking for updates...';
   publish();
-  try { await checkDesktopUpdates(); }
-  catch { /* The check publishes its error message. */ }
+  try { await checkDesktopUpdates(); notification.clear(); }
+  catch (error) { message = ''; notification.fail(error, 'Could not check for updates. Try again.'); }
   finally { busy = false; publish(); }
  }
- return <SettingRow title="Updates" description={isTauri() ? status || 'Checks automatically. You choose when to install.' : 'Desktop updates are available in the Moewatch desktop app.'}><SettingsButton disabled={!isTauri() || isBusy} onClick={() => void action()}>{isBusy ? 'Please wait...' : available ? 'Install update' : 'Check for updates'}</SettingsButton></SettingRow>;
+ return <SettingRow title="Updates" description={<TextMotion immediate={status.includes('failed') || status.includes('Could not')}>{isTauri() ? status || 'Checks automatically. You choose when to install.' : 'Desktop updates are available in the Moewatch desktop app.'}</TextMotion>}><SettingsButton disabled={!isTauri() || isBusy} onClick={() => void action()}>{isBusy ? 'Please wait...' : available ? 'Install update' : 'Check for updates'}</SettingsButton></SettingRow>;
 }

@@ -52,13 +52,13 @@ export function EditableHomeRow({ id, layout, change, move, children }: { id: Ho
   </div>;
 }
 
-export function HomeEditingBar({ layout, change, save, cancel, error }: { layout: HomeLayout; change: (layout: HomeLayout) => void; save: () => void; cancel: () => void; error: string }) {
+export function HomeEditingBar({ layout, change, save, cancel }: { layout: HomeLayout; change: (layout: HomeLayout) => void; save: () => void; cancel: () => void }) {
   return <div className="home-edit-bar" role="region" aria-label="Homepage editing">
     <span>Edit homepage</span>
     <label><input type="checkbox" checked={layout.hero} onChange={event => change({ ...layout, hero: event.target.checked })} />Show hero</label>
     <button className="button secondary" onClick={() => change({ ...defaultHomeLayout })}>Reset layout</button>
     <button className="button secondary" onClick={cancel}>Cancel</button>
     <button className="button primary" onClick={save}>Save</button>
-    {error && <p role="alert">{error}</p>}
+
   </div>;
 }

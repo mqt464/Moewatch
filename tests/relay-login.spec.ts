@@ -54,11 +54,12 @@ test('denied relay authorization closes popup and allows another attempt', async
   const opened = page.waitForEvent('popup');
   await signIn.click();
   const popup = await opened;
-  await expect(page.getByRole('alert')).toContainText(/denied|cancel|declin/i, { timeout: 10_000 });
+  const toast = page.locator('[data-sonner-toast]');
+  await expect(toast).toContainText(/denied|cancel|declin/i, { timeout: 10_000 });
   await expect(signIn).toBeEnabled();
   await expect.poll(() => popup.isClosed()).toBe(true);
   const retry = page.waitForEvent('popup');
-  await signIn.click();
+  await toast.getByRole('button', { name: 'Retry', exact: true }).click();
   const second = await retry;
   await expect.poll(flow.starts).toBe(2);
   await second.close();

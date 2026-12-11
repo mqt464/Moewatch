@@ -5,10 +5,6 @@ import type { PlaybackSource } from '../../shared/api';
 import { notifyPartyControl } from './partyPlayback';
 import { useMediaIntegration } from './mediaIntegration';
 
-export function canResume(time: number, previousDuration: number, duration: number): boolean {
-  return Number.isFinite(duration) && duration > 0 && time > 0 && time < duration * 0.95 && Math.abs(previousDuration - duration) <= Math.max(2, duration * 0.02);
-}
-
 export function togglePlayback(videoRef: RefObject<HTMLVideoElement | null>, onError: (message: string) => void) {
   const video = videoRef.current;
   if (!video) return;

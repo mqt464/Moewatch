@@ -237,7 +237,7 @@ test('seeking back or replaying cancels the next episode countdown', async ({ pa
 test('autonext countdown can cancel, respects availability gaps and excludes local files',async({page})=>{
  await fixture(page);
  await page.locator('video').evaluate(v=>v.dispatchEvent(new Event('ended')));
- await expect(page.getByText('Next episode in 5')).toBeVisible();
+ await expect(page.locator('.next-countdown [aria-hidden="true"]').getByText('Next episode in 5', { exact: true })).toBeVisible();
  await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.locator('.next-countdown')).toHaveCount(0);
  await page.locator('video').evaluate(v=>v.dispatchEvent(new Event('ended')));await page.getByRole('button',{name:'Play now'}).click();await expect(page).toHaveURL(/\/3$/);
  await expect(page.locator('.cinema-header p')).toHaveText('Episode 3');
@@ -766,14 +766,11 @@ test('touch drag releases its seek preview', async ({ page }) => {
 
 test.describe('landscape touch controls', () => {
  test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
- test('toolbar edges and volume taps do not move playback position', async ({ page }) => {
+ test('toolbar edges do not seek and touch volume uses device controls', async ({ page }) => {
   await fixture(page);
   const video = page.locator('.player-shell video');
   const before = await video.evaluate(v => v.currentTime);
-  await page.getByRole('button', { name: 'Mute', exact: true }).tap({ position: { x: 22, y: 2 } });
-  await expect(video).toHaveJSProperty('muted', true);
-  await page.getByRole('slider', { name: 'Volume', exact: true }).tap();
-  await expect(video).toHaveJSProperty('muted', false);
+  await expect(page.locator('.volume-control')).toBeHidden();
   expect(await video.evaluate(v => v.currentTime)).toBe(before);
   await page.getByRole('button', { name: 'Play', exact: true }).tap({ position: { x: 22, y: 2 } });
   await expect(video).toHaveJSProperty('paused', false);
@@ -787,7 +784,7 @@ test.describe('landscape touch controls', () => {
 test('watchparty shows four avatars and overflow, retains audio, and leaves with a bare icon', async ({ page }) => {
   await fixture(page, { party: true });
   await expect(page.locator('.party-avatar:not(.party-overflow)')).toHaveCount(4);
-  await expect(page.locator('.party-overflow')).toHaveText('+2');
+  await expect(page.locator('.party-overflow .sr-only')).toHaveText('+2');
   await expect(page.locator('.party-avatar').first()).toHaveCSS('border-width', '0px');
   expect(await page.locator('.party-avatar').first().evaluate(node => getComputedStyle(node).maskImage)).toContain('radial-gradient');
   expect(await page.locator('.view-controls').evaluate(node => node.firstElementChild?.classList.contains('watchparty'))).toBe(true);
@@ -832,6 +829,15 @@ test.describe('watchparty landscape mobile', () => {
   expect(Math.round(root!.width)).toBe(390);
   expect(Math.round(root!.height)).toBe(844);
   await page.screenshot({ path: 'artifacts/watchparty/portrait-landscape-fallback.png' });
+  await page.setViewportSize({ width: 320, height: 667 });
+  for (const label of ['Play', 'Next episode', 'Subtitles', 'Playback settings', 'Fullscreen', 'Leave watchparty']) {
+   const bounds = await page.getByRole('button', { name: label, exact: true }).boundingBox();
+   expect(bounds!.x).toBeGreaterThanOrEqual(0);
+   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  }
+  const play = await page.getByRole('button', { name: 'Play', exact: true }).boundingBox();
+  const nextPortrait = await page.getByRole('button', { name: 'Next episode', exact: true }).boundingBox();
+  expect(play!.x + play!.width).toBeLessThanOrEqual(nextPortrait!.x);
   await page.getByRole('button', { name: 'Leave watchparty' }).tap();
   await expect(page.locator('.watchparty')).toHaveCount(0);
  });
@@ -1008,7 +1014,7 @@ for (const automatic of [false, true]) test(`fullscreen survives ${automatic ? '
  await expect.poll(() => page.evaluate(() => document.fullscreenElement?.className)).toContain('watch-content');
  if (automatic) {
    await page.locator('video').evaluate(video => video.dispatchEvent(new Event('ended')));
-   await expect(page.getByText('Next episode in 5')).toBeVisible();
+   await expect(page.locator('.next-countdown [aria-hidden="true"]').getByText('Next episode in 5', { exact: true })).toBeVisible();
  } else await page.getByRole('button', { name: 'Next episode', exact: true }).click();
  await expect(page).toHaveURL(/\/3$/, { timeout: 10000 });
  await expect(page.locator('.cinema-header p')).toHaveText('Episode 3');
@@ -1068,7 +1074,7 @@ test('watchparty readiness stays below the spinner and playback waits for the gr
       playback: { animeId: 154587, episode: 1, time: 0, paused: true, rate: 1, at: Date.now(), action: 'episode', clock: 5, sender: '10', transition: '5:10' },
     } }));
   });
-  await expect(page.locator('.party-ready-count')).toHaveText('(2/6)');
+  await expect(page.locator('.party-ready-count .sr-only')).toHaveText('(2/6)');
   await expect(page.locator('.party-ready-avatar.is-ready')).toHaveCount(2);
   await expect(page.locator('.party-ready-avatar:not(.is-ready)')).toHaveCount(4);
   await expect(page.locator('.party-ready-avatar:not(.is-ready)').first()).toHaveCSS('opacity', '0.3');
@@ -1186,7 +1192,7 @@ test('saved playback preferences disable resume and skip openings automatically'
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   await expect.poll(() => page.locator('video').evaluate(video => (video as HTMLVideoElement).currentTime)).toBeGreaterThanOrEqual(2);
   await page.locator('video').evaluate(video => video.dispatchEvent(new Event('ended')));
-  await expect(page.getByText('Next episode in 5')).not.toBeVisible();
+  await expect(page.locator('.next-countdown [aria-hidden="true"]').getByText('Next episode in 5', { exact: true })).not.toBeVisible();
 });
 
 test('subtitle appearance applies without a delay control', async ({ page }) => {
@@ -1298,6 +1304,12 @@ test('compact menus reuse provider logos and captions retain only an accent colo
   for (const size of [{ width: 320, height: 667 }, { width: 844, height: 390 }]) {
    await page.setViewportSize(size);
    await expect(page.locator('.watch-content')).toHaveCSS('transform', 'none');
+   await expect(page.locator('.player-backdrop')).toBeHidden();
+   await expect(page.locator('.toolbar-pip')).toBeHidden();
+   const play = await page.getByRole('button', { name: 'Play', exact: true }).boundingBox();
+   const full = await page.getByRole('button', { name: 'Fullscreen', exact: true }).boundingBox();
+   expect(Math.abs(play!.y - full!.y)).toBeLessThan(1);
+   expect(play!.width).toBeGreaterThanOrEqual(44);
    for (const label of ['Play', 'Next episode', 'Subtitles', 'Playback settings', 'Fullscreen']) {
     const box = await page.getByRole('button', { name: label, exact: true }).boundingBox();
     expect(box).not.toBeNull();
@@ -1355,6 +1367,7 @@ test.describe('Safari picture-in-picture compatibility', () => {
    });
   }, rejected);
   await fixture(page);
+  await page.getByRole('button', { name: 'Playback settings', exact: true }).tap();
   const button = page.getByRole('button', { name: 'Picture-in-picture', exact: true });
   await button.tap();
   if (rejected) {
@@ -1372,4 +1385,57 @@ test.describe('Safari picture-in-picture compatibility', () => {
    await expect(button).toHaveAttribute('aria-pressed', 'false');
   }
  });
+});
+
+test.describe('mobile double-tap seeking', () => {
+ test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
+ test('touch side taps seek without toggling playback and ignore drags', async ({ page }) => {
+ await fixture(page, { waitForMedia: false });
+ await page.getByLabel('Choose a local video').setInputFiles('tests/fixtures/player-flower.mp4');
+ await page.locator('video').evaluate(video => { video.pause(); Object.defineProperty(video, 'duration', { value: 120 }); video.currentTime = 2; video.dispatchEvent(new Event('loadedmetadata')); });
+ const tap = async (side: number, drag = false) => page.locator('video').evaluate((video, { side, drag }) => {
+  const bounds = video.getBoundingClientRect();
+  const init = { bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: bounds.left + bounds.width * side, clientY: bounds.top + bounds.height / 2 };
+  video.dispatchEvent(new PointerEvent('pointerdown', init));
+  video.dispatchEvent(new PointerEvent('pointerup', { ...init, clientX: init.clientX + (drag ? 30 : 0) }));
+  video.click();
+ }, { side, drag });
+ await tap(.8); await page.waitForTimeout(80); await tap(.8);
+ await expect(page.locator('.touch-seek-cue.forward')).toHaveAttribute('data-visible', 'true');
+ await page.screenshot({ path: 'artifacts/mobile-seek-updated.png' });
+ await expect(page.locator('video')).toHaveJSProperty('paused', true);
+ await expect.poll(() => page.locator('video').evaluate(v => v.currentTime)).toBeGreaterThan(2);
+ await page.waitForTimeout(300);
+ await tap(.2); await page.waitForTimeout(80); await tap(.2);
+ await expect(page.locator('video')).toHaveJSProperty('currentTime', 0);
+ await page.waitForTimeout(700);
+ await tap(.8, true);
+ await page.waitForTimeout(300);
+ await expect(page.locator('video')).toHaveJSProperty('paused', true);
+});
+
+
+
+
+});
+
+test('desktop ignores touch double-tap seeking', async ({ page }) => {
+ await fixture(page, { waitForMedia: false });
+ await page.getByLabel('Choose a local video').setInputFiles('tests/fixtures/player-flower.mp4');
+ await page.locator('video').evaluate(video => {
+  video.pause();
+  Object.defineProperty(video, 'duration', { value: 120 });
+  video.currentTime = 2;
+  video.dispatchEvent(new Event('loadedmetadata'));
+  const bounds = video.getBoundingClientRect();
+  const init = { bubbles: true, pointerType: 'touch', pointerId: 1, isPrimary: true, clientX: bounds.left + bounds.width * .8, clientY: bounds.top + bounds.height / 2 };
+  for (let i = 0; i < 2; i++) {
+   video.dispatchEvent(new PointerEvent('pointerdown', init));
+   video.dispatchEvent(new PointerEvent('pointerup', init));
+  }
+ });
+ await page.waitForTimeout(300);
+ await expect(page.locator('video')).toHaveJSProperty('currentTime', 2);
+ await expect(page.locator('.touch-seek-feedback')).toBeHidden();
+ await expect(page.locator('.touch-seek-cue[data-visible="true"]')).toHaveCount(0);
 });

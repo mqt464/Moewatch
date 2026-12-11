@@ -1,3 +1,4 @@
+import { TextMotion } from './TextMotion';
 ﻿import { useEffect, useId, useRef, useState } from 'react';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { keyboardInput } from './motion';
@@ -35,7 +36,7 @@ export function EpisodeRange({ episodes, page, change, jump }: { episodes: numbe
   return <div className="episode-range-toolbar">
     <div className="episode-range-controls">
       <button className="icon-button" aria-label="Previous episode range" disabled={page === 0} onClick={() => change(page - 1)}><ChevronLeft size={16} aria-hidden="true" /></button>
-      <button ref={trigger} className="episode-range-trigger" aria-label={`Episode range: ${label(page)}`} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} popoverTarget={id}><span>{label(page)}</span><ChevronDown size={14} aria-hidden="true" /></button>
+      <button ref={trigger} className="episode-range-trigger" aria-label={`Episode range: ${label(page)}`} aria-haspopup="dialog" aria-expanded={open} aria-controls={id} popoverTarget={id}><span><TextMotion kind="number">{label(page)}</TextMotion></span><ChevronDown size={14} aria-hidden="true" /></button>
       <button className="icon-button" aria-label="Next episode range" disabled={page >= pages - 1} onClick={() => change(page + 1)}><ChevronRight size={16} aria-hidden="true" /></button>
       <div ref={panel} id={id} className="episode-range-popover" popover="auto" role="dialog" aria-label="Choose episode range"
         onBeforeToggle={event => {

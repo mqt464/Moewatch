@@ -1,3 +1,4 @@
+import { TextMotion } from '../TextMotion';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { LogOut } from 'lucide-react';
@@ -197,7 +198,7 @@ export function PartyAvatars({ members, onLeave }: { members: PartyStatus['membe
         <span aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
         {member.avatar && <img src={member.avatar} alt={member.name} referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }} />}
       </span>)}
-      {members.length > 4 && <span className="party-avatar party-overflow" title={members.slice(4).map(member => member.name).join(', ')}>+{members.length - 4}</span>}
+      {members.length > 4 && <span className="party-avatar party-overflow" title={members.slice(4).map(member => member.name).join(', ')}><TextMotion kind="number">{`+${members.length - 4}`}</TextMotion></span>}
     </div>
     <button type="button" className="party-leave" aria-label="Leave watchparty" title="Leave watchparty" onClick={onLeave}><LogOut aria-hidden="true" size={19} /></button>
   </div>;
@@ -212,6 +213,6 @@ export function PartyReadiness({ members, ready }: { members: PartyStatus['membe
         {member.avatar && <img src={member.avatar} alt={`${member.name}: ${isReady ? 'ready' : 'loading'}`} referrerPolicy="no-referrer" onError={event => { event.currentTarget.style.display = 'none'; }} />}
       </span>;
     })}</div>
-    <span className="party-ready-count">({members.filter(member => ready.includes(member.id)).length}/{members.length})</span>
+    <span className="party-ready-count"><TextMotion kind="number">{`(${members.filter(member => ready.includes(member.id)).length}/${members.length})`}</TextMotion></span>
   </div>;
 }

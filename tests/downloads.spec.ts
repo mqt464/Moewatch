@@ -56,14 +56,14 @@ test('one series button starts downloads without a popup and header shows a mini
   await expect(page.locator('.series-download-button')).toHaveAttribute('data-state', 'undownloaded');
   await expect(page.locator('.series-download-button')).toHaveText('');
   await page.getByRole('button', { name: `Download all available episodes of ${anime.title}` }).click();
-  await expect(page.locator('.series-download-button')).toHaveText('25%');
+  await expect(page.locator('.series-download-button .text-motion > .sr-only')).toHaveText('25%');
   await expect(page.locator('.series-download-button')).toHaveAttribute('data-state', 'downloading');
   await expect(page.getByRole('button', { name: /Downloads, 25%/ })).toBeVisible();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(requests).toEqual([{ animeId: anime.id, audio: 'sub', provider: 'auto', providerOrder: providerIds, quality: 720 }]);
   await page.getByRole('button', { name: /Downloads, 25%/ }).click();
   const popover = page.getByRole('dialog', { name: 'Downloads' });
-  await expect(popover.locator('.download-subheading')).toHaveText('0/2 · 2.0 MB/s · 2m remaining');
+  await expect(popover.locator('.download-subheading')).toContainText('0/2 · 2.0 MB/s · 2m remaining');
   await expect(popover.getByRole('progressbar')).toHaveAttribute('value', '0.25');
   await expect(popover.getByRole('button')).toHaveCount(0);
   await expect(popover.getByText('Downloads', { exact: true })).toHaveCount(0);
@@ -139,7 +139,8 @@ test('failed cancellation keeps the job and allows another attempt', async ({ pa
   await button.click();
   await expect(button).toHaveAttribute('data-state', 'downloading');
   await button.click();
-  await expect(page.getByRole('alert')).toContainText('Removal failed');
+  await expect(page.locator('[data-sonner-toast]')).toContainText('Removal failed');
+  await expect(page.locator('[data-sonner-toast]').getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
   await expect(button).toBeEnabled();
   await expect(button).toHaveAttribute('data-state', 'downloading');
 });
