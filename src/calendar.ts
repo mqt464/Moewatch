@@ -1,10 +1,9 @@
 import type { Library } from './library';
-import { libraryStatus } from './library';
 
 export function calendarIds(library: Library): number[] {
   const ids = new Set<number>();
   for (const anime of library.saved) {
-    const status = libraryStatus(library, anime);
+    const status = library.statuses?.[anime.id] ?? 'PLANNING';
     if (status !== 'COMPLETED' && status !== 'PLANNING') continue;
     ids.add(anime.id);
   }
@@ -13,7 +12,7 @@ export function calendarIds(library: Library): number[] {
 
 export function calendarExcludedIds(library: Library): number[] {
   return library.saved.filter(anime => {
-    const status = libraryStatus(library, anime);
+    const status = library.statuses?.[anime.id] ?? 'PLANNING';
     return status !== 'COMPLETED' && status !== 'PLANNING';
   }).map(anime => anime.id).sort((a, b) => a - b);
 }

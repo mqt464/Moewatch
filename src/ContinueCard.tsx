@@ -1,3 +1,4 @@
+import { AnimeMenu } from './AnimeMenu';
 import { TextMotion } from './TextMotion';
 import { RatingBadge, PopularityBadge, EpisodesBadge, YearBadge } from './HeroMetadata';
 import { AnimeTitle } from './AnimeTitle';
@@ -19,7 +20,7 @@ export function ContinueCard({ anime, progress: saved }: { anime: Anime; progres
   const minutes = Math.max(1, Math.ceil((progress.duration - progress.time) / 60));
   const candidates = [frame, details.episodeArtwork?.find(item => item.number === progress.episode)?.thumbnail, episodeThumbnailUrl(details.id, progress.episode, preferences), details.banner, details.cover];
   const imageSource = candidates.find(source => source && !failedSources.includes(source)) || '';
-  return <article className="continue-item">
+  return <AnimeMenu anime={anime}><article className="continue-item">
     <Link className="continue-card" to={'/watch/' + details.id + '/' + progress.episode} state={{ autoplay: true, episodeThumbnail: imageSource }}>
       <div className="continue-art"><img src={imageSource} alt="" width={640} height={360} loading="lazy" decoding="async" style={{ opacity: loadedSource === imageSource ? 1 : 0 }} onLoad={event => { const image = event.currentTarget; image.decode().catch(() => {}).then(() => setLoadedSource(imageSource)); }} onError={() => setFailedSources(previous => [...previous, imageSource])} />
         <div className="poster-metadata"><div className="poster-top-shade" aria-hidden="true" /><div className="poster-metadata-reveal">
@@ -39,5 +40,5 @@ export function ContinueCard({ anime, progress: saved }: { anime: Anime; progres
       </div>
       <h3 title={details.title === details.romaji ? details.title : `${details.title} / ${details.romaji}`}><AnimeTitle anime={details} /></h3>
     </Link>
-  </article>;
+  </article></AnimeMenu>;
 }

@@ -1,7 +1,9 @@
+import { AnimeMenu } from './AnimeMenu';
 import { AppToaster } from './AppToaster';
 import { useActionNotification } from './notifications';
 import { TextMotion } from './TextMotion';
 import { episodeThumbnailUrl } from './episodeThumbnail';
+import { episodeTitle } from './episodeTitle';
 import { EpisodeRange } from './EpisodeRange';
 import { CalendarPage } from './CalendarPage';
 import { SearchCategories } from './SearchCategories';
@@ -19,6 +21,7 @@ import { SeriesFacts } from './SeriesFacts';
 import './pwa';
 import { connectExternalLinks } from './externalLinks';
 connectExternalLinks();
+document.addEventListener('contextmenu', event => event.preventDefault());
 import { connectSharedStorage } from './sharedStorage';
 import { checkDesktopUpdates } from './settings/DesktopUpdates';
 void checkDesktopUpdates().catch(() => {});
@@ -101,7 +104,7 @@ function Poster({ anime, showBadges = false, watching = false, progress }: { ani
   const { statusFor } = useAccount();
   const listStatus = showBadges ? statusFor(anime) : null;
   const percent = progress ? Math.min(100, Math.max(0, Math.round(progress.time / (progress.duration || 1) * 100))) : 0;
-  return <article className="poster">
+  return <AnimeMenu anime={anime}><article className="poster">
     <Link to={'/anime/' + anime.id} className="poster-link">
       <div className="poster-image"><Artwork src={anime.cover} />
         <div className="poster-metadata">
@@ -121,7 +124,7 @@ function Poster({ anime, showBadges = false, watching = false, progress }: { ani
       </div>}</div>
       <h3 title={preferences.titleLanguage === 'romaji' ? anime.romaji || anime.title : anime.title}><AnimeTitle anime={anime} /></h3>
           </Link>
-  </article>;
+  </article></AnimeMenu>;
 }
 
 
@@ -438,7 +441,6 @@ function SeriesContent({ anime }: { anime: Anime }) {
     setJumpEpisode(null);
   }, [jumpEpisode, episodePage, anime.id]);
   return <><section className="detail-hero" data-player-return={returningToSeries || undefined} style={heroFraming(anime.id)}><Artwork className="hero-art" src={anime.banner || anime.cover} eager /><Artwork className="detail-mobile-art" src={anime.cover} eager /><div className="hero-shade" skullet-ignore="" /><div className="content-wrap detail-heading"><h1><AnimeTitle anime={anime} /></h1><SeriesMetadata anime={anime} /><HeroMetadata anime={anime} detailed /></div></section><div className="content-wrap detail-content"><div className="hero-actions detail-actions"><Link className="button primary" to={`/watch/${anime.id}/${progress?.episode || streamingEpisodes[0] || 1}`}><Play aria-hidden="true" size={17} fill="currentColor" /><TextMotion kind="action">{progress ? `Resume episode ${progress.episode}` : `Watch episode ${streamingEpisodes[0] || 1}`}</TextMotion></Link><ListStatus anime={anime} /><FavouriteButton mediaId={anime.id} /><DownloadButton anime={anime} /></div><button className="series-details-toggle" aria-expanded={detailsExpanded} aria-controls="series-facts" onClick={() => setDetailsExpanded(!detailsExpanded)}>Synopsis<ChevronRight aria-hidden="true" size={16} /></button><SeriesFacts expanded={detailsExpanded} synopsisExpanded={synopsisExpanded}><div><p id="series-synopsis" className="synopsis-copy expanded">{!synopsisExpanded && anime.description.length > 240 ? anime.description.slice(0, 240).replace(/\s+\S*$/, '') + '\u2026' : anime.description || 'Synopsis unavailable.'}</p>{anime.description.length > 240 && <button className="synopsis-toggle" aria-expanded={synopsisExpanded} aria-controls="series-synopsis" onClick={() => setSynopsisExpanded(!synopsisExpanded)}><TextMotion>{synopsisExpanded ? 'Show less' : 'Show more'}</TextMotion></button>}</div></SeriesFacts><div className="detail-tabs" role="tablist" aria-label="Series information">{['Episodes', 'Characters', 'Related', 'Discussions'].map(value => <button role="tab" key={value} id={`tab-${value}`} aria-selected={tab === value} aria-controls="series-panel" tabIndex={tab === value ? 0 : -1} onKeyDown={event => { if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') { event.preventDefault(); const tabs = ['Episodes', 'Characters', 'Related', 'Discussions']; const next = tabs[(tabs.indexOf(value) + (event.key === 'ArrowRight' ? 1 : 3)) % 4]; setTab(next); document.getElementById(`tab-${next}`)?.focus(); } }} onClick={() => setTab(value)}>{value}{value === 'Episodes' && count ? <span>{count}</span> : null}</button>)}</div><section id="series-panel" role="tabpanel" aria-labelledby={`tab-${tab}`} className="series-panel">{tab === 'Episodes' ? <>{count > 24 && <EpisodeRange key={anime.id} episodes={episodeNumbers} page={selectedEpisodePage} change={setEpisodePage} jump={episode => { setEpisodePage(Math.floor(episodeNumbers.indexOf(episode) / 24)); setJumpEpisode(episode); }} />}{count ? <div className="episodes-grid">{episodeNumbers.slice(selectedEpisodePage * 24, (selectedEpisodePage + 1) * 24).map(episode => {
-  const artwork = anime.episodeArtwork?.find(item => item.number === episode);
   const current = progress?.episode === episode;
   const percent = progress && episode < progress.episode ? 100 : current ? Math.min(100, Math.max(0, progress.time / progress.duration * 100)) : 0;
   const inProgress = current && progress.time < progress.duration;
@@ -446,7 +448,7 @@ function SeriesContent({ anime }: { anime: Anime }) {
   const length = current ? Math.ceil(progress.duration / 60) : anime.duration;
   return <Link to={'/watch/' + anime.id + '/' + episode} className={'episode-row' + (inProgress ? ' is-current' : '')} aria-current={inProgress ? 'true' : undefined} key={episode}>
     <div className="episode-image"><Artwork src={episodeThumbnailUrl(anime.id, episode, preferences)} fallback={<span className="episode-placeholder" aria-hidden="true" />} /><div className="episode-playback"><p><span className="episode-label-number">Episode {episode}</span><span className="episode-time">{remaining !== null ? remaining + ' min left' : length ? length + ' min' : ''}</span></p><span className="episode-progress-track" role="progressbar" aria-label={'Episode ' + episode + ' progress'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(percent)}><span className="episode-progress" style={{ width: percent + '%' }} /></span></div></div>
-    <div className="episode-copy"><h3>{artwork?.title || 'Episode ' + episode}</h3></div>
+    <div className="episode-copy"><h3>{episodeTitle(anime, episode, availability.data, preferences)}</h3></div>
   </Link>;
 })}</div> : <p className="muted">Episode information unavailable.</p>}</> : tab === 'Characters' ? anime.characters.length ? <div className="character-grid">{anime.characters.map(character => <article className="character" key={character.name}><Artwork src={character.image} alt={character.name} /><div><h3>{character.name}</h3><p>{character.role.toLowerCase()}</p></div></article>)}</div> : <p className="muted">Character information unavailable.</p> : tab === 'Discussions' ? <Discussions key={anime.id} mediaId={anime.id} /> : anime.related.length ? <div className="poster-grid">{anime.related.map(related => <article className="poster" key={related.id}><Link to={`/anime/${related.id}`}><div className="poster-image"><Artwork src={related.cover} alt={related.title} /></div><h3>{related.title}</h3><p>{related.relation.replaceAll('_', ' ').toLowerCase()}</p></Link></article>)}</div> : <p className="muted">No related anime.</p>}</section>{anime.episodeArtwork?.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu' || e.titleSource === 'jikan') && <p className="data-note">Episode metadata: {anime.episodeArtwork.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu') && <a href="https://kitsu.app" target="_blank" rel="noreferrer">Kitsu</a>}{anime.episodeArtwork.some(e => e.titleSource === 'jikan') && <>{anime.episodeArtwork.some(e => e.titleSource === 'kitsu' || e.thumbnailSource === 'kitsu') ? ' · ' : ''}<a href="https://myanimelist.net" target="_blank" rel="noreferrer">MyAnimeList</a></>}</p>}</div></>;
 }

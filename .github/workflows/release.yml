@@ -37,7 +37,7 @@ jobs:
         with:
           tagName: v__VERSION__
           releaseName: Moewatch v__VERSION__
-          releaseBody: 'Adds action notifications, optional text motion and touch seeking. Reduces AniList requests and shared-storage traffic. Updates provider playback support and removes unused code. Windows x64 installer below. Install updates in Settings.'
+          releaseBody: 'Adds anime context menus for list status, favourites and AniList links. Updates the profile menu and fixes desktop external links. Uses provider preferences for episode titles and corrects calendar status filtering. Removes unused browser request code. Windows x64 installer below. Install updates in Settings.'
           releaseDraft: true
           prerelease: false
           includeUpdaterJson: true

@@ -1,0 +1,17 @@
+.action-menu-positioner { z-index: 100; }
+.action-menu { box-sizing: border-box; width: 14.75em; max-width: min(var(--available-width), calc(100vw - 16px)); max-height: var(--available-height); overflow: auto; overscroll-behavior: contain; padding: 5px; border: 0; border-radius: 9px; background: #191419; color: #d9d1d6; box-shadow: 0 12px 32px #0006; outline: none; transform-origin: var(--transform-origin); opacity: 1; transform: scale(1); transition: opacity var(--motion-popover) var(--ease-out), transform var(--motion-popover) var(--ease-out); }
+.action-menu[data-starting-style], .action-menu[data-ending-style] { opacity: 0; transform: scale(.97); }
+.action-menu[data-ending-style] { transition-duration: var(--motion-exit); }
+.action-menu [role^='menuitem'] { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 40px; padding: 9px 11px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: inherit; font-size: .75em; text-align: start; cursor: pointer; outline: none; overflow-wrap: anywhere; }
+.action-menu [role^='menuitem'] > svg { flex-shrink: 0; }
+.action-menu [data-highlighted], .action-menu [data-popup-open] { background: #e7a0b40d; color: var(--pink); }
+.action-menu [data-disabled] { color: #716971; cursor: default; }
+.action-menu .is-destructive { color: #f08b98; }
+.action-menu-trailing { margin-inline-start: auto; display: flex; flex-shrink: 0; }
+.action-menu [role='separator'] { height: 1px; margin: 5px 4px; background: var(--line); }
+.action-menu [role='alert'] { padding: 9px 11px; font-size: 12px; overflow-wrap: anywhere; color: var(--pink); }
+html[data-input='keyboard'] .action-menu, .action-menu[data-instant] { transition: none; }
+html[data-reduce-motion='true'] .action-menu { transform: none; transition-property: opacity; }
+@media (prefers-reduced-motion: reduce) { .action-menu { transform: none; transition-property: opacity; } }
+@media (pointer: coarse) { .action-menu [role^='menuitem'] { min-height: 44px; } }
+@media (prefers-contrast: more) { .action-menu { border: 1px solid currentColor; } .action-menu [data-highlighted] { outline: 2px solid var(--pink); outline-offset: -2px; } }

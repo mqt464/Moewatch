@@ -20,15 +20,15 @@ test('profile pointer reversal keeps its node and keyboard dismissal is immediat
  await page.goto('/');
  const trigger = page.getByRole('button', { name: 'Profile menu' });
  await trigger.click();
- const menu = page.locator('.profile-menu');
+ const menu = page.getByRole('menu', { name: 'Profile', exact: true });
  await expect(menu).toHaveCSS('transition-property', 'opacity, transform');
  await page.evaluate(() => {
   const trigger = document.querySelector<HTMLButtonElement>('.profile-button');
   trigger?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })); trigger?.click();
  });
- await expect(menu).toHaveAttribute('inert', '');
+ await expect(trigger).toHaveAttribute('aria-expanded', 'false');
  await trigger.click({ force: true });
- await expect(menu).toHaveAttribute('data-open', 'true');
+ await expect(trigger).toHaveAttribute('aria-expanded', 'true');
  await expect(menu).toHaveCSS('opacity', '1');
  await page.keyboard.press('Escape');
  await expect(menu).toHaveCount(0);

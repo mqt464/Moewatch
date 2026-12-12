@@ -1,7 +1,7 @@
 {
   "name": "moewatch",
   "private": true,
-  "version": "0.2.4",
+  "version": "0.2.5",
   "type": "module",
   "scripts": {
     "discord:build": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-discord.ps1",
@@ -19,6 +19,7 @@
     "test:pwa": "npm run build && playwright test tests/pwa.spec.ts"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@tauri-apps/api": "^2.12.5",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tauri-apps/plugin-process": "^2.4.0",

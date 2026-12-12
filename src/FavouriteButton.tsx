@@ -1,3 +1,4 @@
+import { Menu } from './ActionMenu';
 import { useActionNotification } from './notifications';
 import { useEffect, useRef, useState } from 'react';
 import { Heart } from 'lucide-react';
@@ -7,13 +8,15 @@ import { apiRequest } from './api';
 
 type Favourite = { isFavourite: boolean; isFavouriteBlocked: boolean };
 
-export function FavouriteButton({ mediaId }: { mediaId: number }) {
+export function FavouriteButton({ mediaId, menu = false }: { mediaId: number; menu?: boolean }) {
   const { user, loading } = useAccount();
+  if (!user && menu && loading) return <Menu.Item disabled><Heart size={16} aria-hidden="true" />Add to favourites</Menu.Item>;
+  if (!user && menu) return <Menu.LinkItem render={<Link to="/settings/account" />}><Heart size={16} aria-hidden="true" />Add to favourites</Menu.LinkItem>;
   if (!user) return <Link className="button secondary icon-button" to="/settings/account" aria-label="Connect AniList to favourite this anime" title="Connect AniList to favourite" aria-disabled={loading}><Heart size={18} aria-hidden="true" /></Link>;
-  return <ConnectedFavourite key={`${user.id}:${mediaId}`} mediaId={mediaId} userId={user.id} />;
+  return <ConnectedFavourite key={`${user.id}:${mediaId}`} mediaId={mediaId} userId={user.id} menu={menu} />;
 }
 
-function ConnectedFavourite({ mediaId, userId }: { mediaId: number; userId: number }) {
+function ConnectedFavourite({ mediaId, userId, menu }: { mediaId: number; userId: number; menu: boolean }) {
   const [state, setState] = useState<Favourite | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -51,6 +54,12 @@ function ConnectedFavourite({ mediaId, userId }: { mediaId: number; userId: numb
     finally { locked.current = false; setBusy(false); }
   }
   const label = state?.isFavourite ? 'Remove from AniList favourites' : 'Favourite on AniList';
+  if (menu) return <>
+    <Menu.Item disabled={!state || busy || (state.isFavouriteBlocked && !state.isFavourite)} closeOnClick={false} onClick={() => void toggle()}>
+      <Heart size={16} fill={state?.isFavourite ? 'currentColor' : 'none'} aria-hidden="true" />{busy ? 'Saving favourite...' : state?.isFavourite ? 'Remove from favourites' : 'Add to favourites'}
+    </Menu.Item>
+    {error && <span role="alert">{error}</span>}
+  </>;
   return <div className="favourite-control">
     <button className={`button secondary icon-button${state?.isFavourite ? ' is-saved' : ''}`} disabled={!state || busy || (state.isFavouriteBlocked && !state.isFavourite)} aria-pressed={state?.isFavourite ?? false} aria-busy={busy} aria-label={label} title={state?.isFavouriteBlocked ? 'Favourites unavailable for this anime' : label} onClick={() => void toggle()}><Heart size={18} fill={state?.isFavourite ? 'currentColor' : 'none'} aria-hidden="true" /></button>
     {error && <span className="favourite-error" role="alert">{error}</span>}

@@ -24,7 +24,7 @@ assert(verify(null, createHash('blake2b512').update(bytes).digest(), key, raw.su
 assert(lines[2].startsWith('trusted comment: '));
 assert(verify(null, Buffer.concat([raw.subarray(10), Buffer.from(lines[2].slice('trusted comment: '.length))]), key, Buffer.from(lines[3], 'base64')), 'Invalid signature comment');
 const url = `https://github.com/mqt464/Moewatch/releases/download/${tag}/${basename(installer)}`;
-writeFileSync(join(dirname(installer), 'latest.json'), JSON.stringify({ version, notes: 'Closing to the system tray releases the desktop WebView while keeping the LAN server running. Launching Moewatch again restores the existing app.', pub_date: new Date().toISOString(), platforms: {
+writeFileSync(join(dirname(installer), 'latest.json'), JSON.stringify({ version, notes: 'Adds anime context menus for list status, favourites and AniList links. Updates the profile menu and fixes desktop external links. Uses provider preferences for episode titles and corrects calendar status filtering. Removes unused browser request code.', pub_date: new Date().toISOString(), platforms: {
   'windows-x86_64': { signature, url }, 'windows-x86_64-nsis': { signature, url },
 } }, null, 2) + '\n');
 console.log(`Verified updater signature and manifest for ${tag}`);

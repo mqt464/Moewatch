@@ -13,7 +13,7 @@ test('profile menu supports keyboard navigation, dismissal and account settings'
   const trigger = page.getByRole('button', { name: 'Profile menu' });
   await trigger.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('menuitem', { name: 'Sign in', exact: true })).toBeFocused();
+  await expect(page.getByRole('menuitem', { name: 'Settings', exact: true })).toBeFocused();
   await page.keyboard.press('End');
   await expect(page.getByRole('menuitem', { name: 'Sign out' })).toBeFocused();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).focus();

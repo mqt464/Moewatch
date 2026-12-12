@@ -91,33 +91,12 @@ html.no-view-transitions .page-scene { animation: page-enter 160ms var(--ease-ou
 .profile-container { position: relative; margin-left: auto; }
 .profile-button { position: relative; display: flex; align-items: center; justify-content: center; flex-shrink: 0; width: 44px; height: 44px; padding: 0; border: 1px solid #51424b; border-radius: 50%; background: #211b20; color: #cbbdc5; transition: border-color .12s, background .12s; }
 .profile-update-dot { position: absolute; top: -1px; right: -1px; width: 11px; height: 11px; border-radius: 50%; background: var(--pink); pointer-events: none; }
-.profile-menu [role='menuitem'].profile-menu-update { color: var(--pink); }
+.action-menu [role='menuitem'].profile-menu-update { color: var(--pink); }
 .profile-menu-update[aria-disabled='true'] { opacity: .6; cursor: default; }
 .profile-button[aria-expanded='true'] { border-color: var(--pink); background: #30232b; }
 @media (hover: hover) and (pointer: fine) {
 .profile-button:hover{ border-color: var(--pink); background: #30232b; }}
 .profile-button > img, .profile-small-avatar > img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-.profile-menu { position: absolute; top: calc(100% + 12px); right: 0; width: 236px; max-width: calc(100vw - 44px); max-height: calc(100dvh - 100px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; padding: 5px; border: 0; border-radius: 9px; background: #191419; box-shadow: 0 12px 32px #0006; }
-.profile-menu-heading { display: flex; align-items: center; gap: 10px; padding: 12px 10px 15px; }
-.profile-small-avatar { display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; background: #2b2229; color: #cbbdc5; }
-.profile-menu-heading strong { display: block; font-size: 13px; font-weight: 550; overflow-wrap: anywhere; }
-.profile-menu-heading > div { min-width: 0; }
-.profile-small-avatar { flex-shrink: 0; }
-.profile-menu-heading div > span { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; }
-.profile-menu [role='menuitem'] { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 40px; padding: 9px 11px; border-radius: 5px; background: transparent; color: #d9d1d6; font-size: 12px; text-align: left; }
-.profile-menu [role='menuitem']:focus-visible { background: #e7a0b40d; color: var(--pink); }
-@media (hover: hover) and (pointer: fine) {
-.profile-menu [role='menuitem']:hover{ background: #e7a0b40d; color: var(--pink); }}
-.profile-menu [role='menuitem'].is-dimmed { color: #716971; cursor: default; } .profile-menu [role='menuitem'].is-dimmed:focus-visible { background: transparent; color: #716971; }
-@media (hover: hover) and (pointer: fine) {
-.profile-menu [role='menuitem'].is-dimmed:hover{ background: transparent; color: #716971; }}
-.profile-menu [role='menuitem'].profile-menu-signout { color: #f08b98; } .profile-menu [role='menuitem'].profile-menu-signout:focus-visible { color: #ffabb5; }
-@media (hover: hover) and (pointer: fine) {
-.profile-menu [role='menuitem'].profile-menu-signout:hover{ color: #ffabb5; }}
-.profile-menu [role='menuitem'].profile-menu-signout.is-dimmed { color: #716971; }
-.profile-menu-hint { margin-left: auto; font-size: 10px; color: var(--muted); }
-.profile-menu-divider { height: 1px; margin: 5px 4px; background: var(--line); }
-@media (pointer: coarse) { .profile-menu [role='menuitem'] { min-height: 44px; } }
 .icon-button { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; background: transparent; border-radius: 7px; }
 @media (hover: hover) and (pointer: fine) {
 .icon-button:not(:disabled):hover { color: var(--pink); background: #ffffff08; }}

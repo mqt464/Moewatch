@@ -10,10 +10,7 @@ import type { Readable, Writable } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import { ApiError } from './errors';
 
-const hosts = ['www.miruro.tv', 'miruro.tv', 'embed.settlar.io', 'media.settlar.io'];
-const mediaHost = 'media.settlar.io';
 const requestTimeout = 15_000;
-const maxConcurrent = 4;
 const diagnostics = () => process.env.MOEWATCH_BROWSER_DIAGNOSTICS === '1';
 
 function trace(event: string) {
@@ -41,7 +38,7 @@ export async function setBrowserNetworkValidator(resolver?: BrowserDnsResolver):
   resolveAddresses = resolver ?? (host => lookup(host, { all: true, verbatim: true }));
 }
 
-async function resolvePins(resolver: BrowserDnsResolver, signal: AbortSignal, names: readonly string[] = hosts) {
+async function resolvePins(resolver: BrowserDnsResolver, signal: AbortSignal, names: readonly string[]) {
   const pins = new Map<string, string>();
   await Promise.all(names.map(async host => {
     try {
@@ -94,10 +91,6 @@ function executable(): string | undefined {
   return candidates.find(path => {
     try { accessSync(path, constants.X_OK); return statSync(path).isFile(); } catch { return false; }
   });
-}
-
-export function browserAvailable(): boolean {
-  return !!executable();
 }
 
 function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
@@ -226,36 +219,7 @@ class Browser {
   }
 }
 
-type Launch = { stop: AbortController; ready: Promise<Browser> };
-let launch: Launch | undefined;
-let closing: Promise<void> | undefined;
-let scenarioJob: Promise<unknown> | undefined;
-let idle: ReturnType<typeof setTimeout> | undefined;
-const active = new Set<AbortController>();
-const requests = new Set<AbortController>();
-const queue = new Set<() => void>();
-
-function wakeNext() {
-  const wake = queue.values().next().value;
-  if (active.size < maxConcurrent && wake) {
-    queue.delete(wake);
-    wake();
-  }
-}
-
-function releaseSlot(request: AbortController) {
-  if (!active.delete(request)) return;
-  wakeNext();
-  if (!active.size && launch) {
-    const current = launch;
-    clearTimeout(idle);
-    idle = setTimeout(() => {
-      if (launch === current && !active.size && !requests.size) void stopBrowser('idle');
-    }, 60_000).unref();
-  }
-}
-
-async function launchBrowser(pins: ReadonlyMap<string, string>, signal: AbortSignal, proxyPort?: number): Promise<Browser> {
+async function launchBrowser(pins: ReadonlyMap<string, string>, signal: AbortSignal, proxyPort: number): Promise<Browser> {
   const path = executable();
   if (!path) throw new ApiError('UPSTREAM_ERROR', 'Provider browser is unavailable');
   // A force-killed desktop sidecar cannot clean up; reclaim only profiles of dead owners.
@@ -276,11 +240,11 @@ async function launchBrowser(pins: ReadonlyMap<string, string>, signal: AbortSig
     signal.throwIfAborted();
     const rules = [...pins].map(([host, ip]) => `MAP ${host} ${ip}`);
     rules.push('MAP * ~NOTFOUND');
-    if (proxyPort) rules.push('EXCLUDE 127.0.0.1');
-    const connectivity = proxyPort ? [
+    rules.push('EXCLUDE 127.0.0.1');
+    const connectivity = [
       `--proxy-server=http://127.0.0.1:${proxyPort}`, '--proxy-bypass-list=<-loopback>',
       '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
-    ] : ['--no-proxy-server'];
+    ];
     const child = spawn(path, [
       `--user-data-dir=${profile}`, '--remote-debugging-pipe',
       '--no-startup-window', '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
@@ -301,33 +265,12 @@ async function launchBrowser(pins: ReadonlyMap<string, string>, signal: AbortSig
   }
 }
 
-function browserFor(pins: ReadonlyMap<string, string>): Promise<Browser> {
-  if (!launch) {
-    const stop = new AbortController();
-    const ready = launchBrowser(pins, stop.signal);
-    launch = { stop, ready };
-    const invalidate = () => { if (launch?.ready === ready) launch = undefined; };
-    void ready.then(browser => {
-      if (browser.stopped.signal.aborted) invalidate();
-      else browser.stopped.signal.addEventListener('abort', invalidate, { once: true });
-    }, invalidate);
-  }
-  return launch.ready;
-}
+let scenarioJob: Promise<unknown> | undefined;
+const requests = new Set<AbortController>();
 
-export function closeBrowser(): Promise<void> {
-  return stopBrowser('shutdown');
-}
-
-async function stopBrowser(detail: string): Promise<void> {
-  clearTimeout(idle);
-  const current = launch;
-  launch = undefined;
+export async function closeBrowser(): Promise<void> {
   for (const request of requests) request.abort(new BrowserDisconnected());
-  current?.stop.abort(new BrowserDisconnected());
-  const cleanup = current?.ready.then(browser => browser.close(detail), () => {});
-  const pending = closing = Promise.all([closing, cleanup, scenarioJob?.catch(() => {})]).then(() => {});
-  try { await pending; } finally { if (closing === pending) closing = undefined; }
+  await scenarioJob?.catch(() => {});
 }
 
 function secureUrl(value: string | URL): URL | undefined {
@@ -337,65 +280,6 @@ function secureUrl(value: string | URL): URL | undefined {
     const url = new URL(raw);
     if (!url.username && !url.password && !url.port && !isIP(url.hostname)) return url;
   } catch {}
-}
-
-function allowedUrl(value: string | URL): URL | undefined {
-  const url = secureUrl(value);
-  if (url && hosts.includes(url.hostname)) return url;
-}
-
-type ReaderState = {
-  abort: AbortController;
-  reader?: ReadableStreamDefaultReader<Uint8Array>;
-  tail?: Uint8Array;
-  size: number;
-};
-
-async function beginRead(url: string, method: string, headers: [string, string][], maxBytes: number) {
-  const page = globalThis as typeof globalThis & { moewatch: ReaderState };
-  const state = page.moewatch = { abort: new AbortController(), size: 0 } as ReaderState;
-  const response = await fetch(url, { method, headers, credentials: 'omit', redirect: 'error', signal: state.abort.signal });
-  if (method !== 'HEAD' && Number(response.headers.get('content-length')) > maxBytes) {
-    state.abort.abort();
-    return { tooLarge: true } as const;
-  }
-  if (method !== 'HEAD' && ![204, 205, 304].includes(response.status)) state.reader = response.body?.getReader();
-  return { status: response.status, headers: [...response.headers], hasBody: !!state.reader };
-}
-
-async function pullRead(maxBytes: number) {
-  const { moewatch: state } = globalThis as typeof globalThis & { moewatch: ReaderState };
-  const chunks: string[] = [];
-  const batchSize = 256 * 1024;
-  let batch = 0;
-  while (batch < batchSize) {
-    if (!state.tail) {
-      const { value, done } = await state.reader!.read();
-      if (done) return { chunks, done };
-      state.size += value.length;
-      if (state.size > maxBytes) {
-        state.abort.abort();
-        return { tooLarge: true } as const;
-      }
-      if (!value.length) continue;
-      state.tail = value;
-    }
-    const length = Math.min(state.tail.length, batchSize - batch);
-    const part = state.tail.subarray(0, length);
-    state.tail = length === state.tail.length ? undefined : state.tail.subarray(length);
-    batch += length;
-    // Uint8Array.toBase64 is available in Chromium 157.
-    chunks.push((part as Uint8Array & { toBase64(): string }).toBase64());
-  }
-  return { chunks, done: false };
-}
-
-export interface BrowserRequestOptions {
-  signal: AbortSignal;
-  method?: 'GET' | 'HEAD';
-  headers?: HeadersInit;
-  maxBytes?: number;
-  contextOrigin?: string;
 }
 
 const tooLarge = () => new ApiError('UPSTREAM_ERROR', 'Provider browser response is too large');
@@ -413,176 +297,6 @@ async function attachHiddenPage(browser: Browser, browserContextId: string, sign
     } catch (error) {
       if (attempt === 10 || !(error instanceof Error) || error.message !== hiddenUnavailable) throw error;
       await delay(100, undefined, { signal });
-    }
-  }
-}
-
-async function fetchInBrowser(browser: Browser, target: URL, context: URL, method: string, headers: Headers,
-  maxBytes: number, signal: AbortSignal): Promise<Response> {
-  // Keep allocation results available for disposal even when the caller aborts mid-command.
-  const allocation = browser.call<{ browserContextId: string }>('Target.createBrowserContext', { disposeOnDetach: true });
-  let sessionId: string | undefined;
-  try {
-    const { browserContextId } = await abortable(allocation, signal);
-    sessionId = await attachHiddenPage(browser, browserContextId, signal);
-    const session = sessionId;
-    const call = <T = void>(name: string, params: object = {}) => abortable(browser.call<T>(name, params, session), signal);
-    const evaluate = async <T>(expression: string): Promise<T> => {
-      const reply = await call<{ result: { value: T }; exceptionDetails?: unknown }>('Runtime.evaluate', {
-        expression, awaitPromise: true, returnByValue: true,
-      });
-      if (reply.exceptionDetails) throw new ApiError('UPSTREAM_ERROR', 'Provider browser fetch failed');
-      return reply.result.value;
-    };
-
-    const document = new URL('/robots.txt', context).href;
-    let documentStarted = false;
-    let fetching = false;
-    browser.requests.set(session, event => {
-      const { requestId, resourceType, request, redirectedRequestId, responseStatusCode, responseErrorReason } = event;
-      let name = 'Fetch.failRequest';
-      let params: object = { requestId, errorReason: 'BlockedByClient' };
-      if (allowedUrl(request.url) && !redirectedRequestId) {
-        if (resourceType === 'Document' && request.url === document && request.method === 'GET') {
-          if (responseStatusCode === 200) {
-            // Commit an inert document at the real origin without running upstream HTML or scripts.
-            name = 'Fetch.fulfillRequest';
-            params = { requestId, responseCode: 200, responseHeaders: [{ name: 'Content-Type', value: 'text/plain; charset=utf-8' }], body: '' };
-          } else if (!documentStarted && responseStatusCode === undefined && !responseErrorReason) {
-            documentStarted = true;
-            name = 'Fetch.continueRequest';
-            params = { requestId, interceptResponse: true };
-          }
-        } else if (fetching && request.url === target.href &&
-          ((resourceType === 'Fetch' || resourceType === 'XHR') && request.method === method || request.method === 'OPTIONS')) {
-          name = 'Fetch.continueRequest';
-          params = { requestId };
-        }
-      }
-      void browser.call(name, params, session).catch(() => {});
-    });
-    await call('Fetch.enable', { patterns: [{ urlPattern: '*', requestStage: 'Request' }] });
-    const navigation = await call<{ errorText?: string }>('Page.navigate', { url: document });
-    if (navigation.errorText || await evaluate<string>('location.origin') !== context.origin) {
-      throw new ApiError('UPSTREAM_ERROR', 'Provider browser context failed to load');
-    }
-    fetching = true;
-    const result = await evaluate<Awaited<ReturnType<typeof beginRead>>>(
-      `(${beginRead.toString()})(${JSON.stringify(target.href)},${JSON.stringify(method)},${JSON.stringify([...headers])},${maxBytes})`,
-    );
-    if (result.tooLarge) throw tooLarge();
-    const chunks: Buffer[] = [];
-    let length = 0;
-    if (result.hasBody) {
-      for (;;) {
-        const pull = await evaluate<Awaited<ReturnType<typeof pullRead>>>(`(${pullRead.toString()})(${maxBytes})`);
-        if (pull.tooLarge) throw tooLarge();
-        for (const chunk of pull.chunks) {
-          const data = Buffer.from(chunk, 'base64');
-          length += data.length;
-          if (length > maxBytes) throw tooLarge();
-          chunks.push(data);
-        }
-        if (pull.done) break;
-      }
-    }
-    const responseHeaders = new Headers(result.headers);
-    for (const name of ['content-encoding', 'transfer-encoding', 'connection', 'set-cookie']) responseHeaders.delete(name);
-    if (method !== 'HEAD') responseHeaders.delete('content-length');
-    const body = result.hasBody ? Buffer.concat(chunks, length) : null;
-    return new Response(body, { status: result.status, headers: responseHeaders });
-  } finally {
-    if (sessionId) {
-      browser.requests.delete(sessionId);
-      if (signal.aborted) void browser.call('Runtime.evaluate', { expression: 'globalThis.moewatch?.abort.abort()' }, sessionId).catch(() => {});
-    }
-    const release = allocation.then(async ({ browserContextId }) => {
-      try {
-        await browser.call('Target.disposeBrowserContext', { browserContextId });
-      } catch (error) {
-        if (browser.stopped.signal.aborted) return;
-        const contexts = await browser.call<{ browserContextIds: string[] }>('Target.getBrowserContexts');
-        if (contexts.browserContextIds.includes(browserContextId)) throw error;
-      }
-    }).catch(error => {
-      if (!browser.stopped.signal.aborted) throw error;
-    });
-    // Context disposal also cancels navigation and any in-flight renderer fetch.
-    await abortable(release, AbortSignal.timeout(5000)).catch(() => browser.close('context disposal failed'));
-  }
-}
-
-export async function browserRequest(value: string | URL, options: BrowserRequestOptions): Promise<Response> {
-  const target = allowedUrl(value);
-  const context = allowedUrl(options.contextOrigin ?? target?.origin ?? '');
-  const method = options.method ?? 'GET';
-  if (!target || !context || context.href !== context.origin + '/' ||
-      context.origin !== target.origin && !(target.hostname === mediaHost && context.hostname === 'embed.settlar.io') ||
-      method !== 'GET' && method !== 'HEAD') {
-    throw new ApiError('UPSTREAM_BLOCKED', 'Unsafe provider browser URL or context', 403);
-  }
-  const ceiling = (target.hostname === mediaHost ? 32 : 8) * 1024 * 1024;
-  const maxBytes = options.maxBytes ?? ceiling;
-  if (!Number.isSafeInteger(maxBytes) || maxBytes <= 0 || maxBytes > ceiling) {
-    throw new ApiError('INVALID_REQUEST', 'Invalid provider browser size limit', 400);
-  }
-  const headers = new Headers();
-  for (const [name, value] of new Headers(options.headers)) {
-    if (/^(accept|range|if-range|if-none-match|if-modified-since|x-requested-with)$/.test(name) ||
-        name === 'x-settlar-key-proof' && target.hostname === mediaHost) headers.set(name, value);
-  }
-  const lifetime = new AbortController();
-  requests.add(lifetime);
-  const signal = AbortSignal.any([options.signal, lifetime.signal, AbortSignal.timeout(requestTimeout)]);
-  let disposingContext = false;
-  const acquire = async () => {
-    while (active.size >= maxConcurrent) {
-      let wake!: () => void;
-      const slot = new Promise<void>(resolve => { wake = resolve; queue.add(wake); });
-      try { await abortable(slot, signal); } finally { queue.delete(wake); }
-    }
-    signal.throwIfAborted();
-    active.add(lifetime);
-    clearTimeout(idle);
-  };
-  try {
-    await acquire();
-    const fetchWithRestart = async () => {
-      for (let attempt = 0; ; attempt++) {
-        signal.throwIfAborted();
-        try {
-          let ready = launch?.ready;
-          if (!ready) {
-            const pins = await resolvePins(resolveAddresses, AbortSignal.any([signal, AbortSignal.timeout(3000)]));
-            signal.throwIfAborted();
-            if (!pins.has(target.hostname) || !pins.has(context.hostname)) {
-              throw new ApiError('UPSTREAM_BLOCKED', 'Provider browser host has no validated public address', 403);
-            }
-            ready = browserFor(pins);
-          }
-          const browser = await abortable(ready, signal);
-          if (!browser.pins.has(target.hostname) || !browser.pins.has(context.hostname)) {
-            throw new ApiError('UPSTREAM_BLOCKED', 'Provider browser host has no validated public address', 403);
-          }
-          return await fetchInBrowser(browser, target, context, method, headers, maxBytes,
-            AbortSignal.any([signal, browser.stopped.signal]));
-        } catch (error) {
-          if (attempt || !(error instanceof BrowserDisconnected)) throw error;
-          if (!signal.aborted) trace(`retry after ${error.message}`);
-        }
-      }
-    };
-    const response = fetchWithRestart();
-    // Retain the slot while an aborted request disposes its browser context.
-    disposingContext = true;
-    const release = () => releaseSlot(lifetime);
-    void response.then(release, release);
-    return await abortable(response, signal);
-  } finally {
-    requests.delete(lifetime);
-    if (!disposingContext) {
-      releaseSlot(lifetime);
-      wakeNext();
     }
   }
 }
