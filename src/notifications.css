@@ -5,6 +5,7 @@
   --border-radius: 9px;
 }
 [data-sonner-toaster].app-toaster [data-sonner-toast][data-styled='true'] {
+  background: #191419;
   min-height: 56px;
   padding: 0;
   gap: 0;
