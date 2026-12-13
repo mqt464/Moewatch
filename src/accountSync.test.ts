@@ -13,6 +13,22 @@ test('remote import, status preservation, deletions and remote removals', () => 
   assert.equal(mergeRemote(deleted, [remote]).library.saved.length, 0);
   assert.equal(mergeRemote(imported, []).library.saved.length, 0);
 });
+test('sync indexes resume points once and keeps the first match for duplicate IDs', () => {
+  let reads = 0;
+  const entries = Array.from({ length: 100 }, (_, i) => ({
+    ...remote, mediaId: i + 1, anime: { ...anime, id: i + 1 },
+  }));
+  const state = mergeRemote(freshAccount(), entries);
+  for (const item of state.library.progress) {
+    const id = item.anime.id;
+    item.anime = { ...item.anime, get id() { reads++; return id; } };
+  }
+  const first = state.library.progress[0];
+  state.library.progress.push({ ...first, time: 0.5 });
+  const result = mergeRemote(state, entries);
+  assert.equal(result.library.progress[0], first);
+  assert.ok(reads <= 2 * state.library.progress.length);
+});
 test('unchanged completed episode does not queue another write; rewatches do not regress progress', () => {
   const imported = mergeRemote(freshAccount(), [remote]);
   const playing = { anime, episode: 4, time: 30, duration: 100, updated: 100001 };

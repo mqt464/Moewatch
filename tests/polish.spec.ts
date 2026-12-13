@@ -20,7 +20,7 @@ test('search retains existing cards and heading while refreshing, then opens cac
   await page.getByRole('searchbox').press('Enter');
   await expect(page.locator('.search-results')).toHaveAttribute('aria-busy', 'true');
   await expect(page.locator('.poster')).toHaveCount(8);
-  await expect(page.locator('.results-heading h1')).toHaveText('Browse anime');
+  await expect(page.locator('.results-heading h1')).toHaveAccessibleName('Browse anime');
   await expect(page.locator('.poster-skeleton')).toHaveCount(0);
   release();
   await expect(page.locator('.search-results')).toHaveAttribute('aria-busy', 'false');

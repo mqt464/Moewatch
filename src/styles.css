@@ -607,7 +607,8 @@ html[data-reduce-motion="true"][data-input="pointer"] .episode-row:active .episo
 }
 
 /* Carry the series artwork into the viewport-sized player. */
-body:has(a[data-player-transition="true"]:not(.continue-card)) :is(.home-hero, .detail-hero),
+/* The hero and a resume card can point to the same episode. Only one can own the transition. */
+body:not(:has(.continue-card[data-player-transition="true"])):has(a[data-player-transition="true"]) :is(.home-hero, .detail-hero),
 .continue-card[data-player-transition="true"] .continue-art,
 .detail-hero[data-player-return="true"],
 .watch-content .player-shell { view-transition-name: playback-surface; }
@@ -659,7 +660,6 @@ html:has(.watch-main) { height: 100%; overflow: hidden; overscroll-behavior: non
 body:has(.watch-main) { position: fixed; inset: 0; width: 100%; height: 100%; padding: 0; overflow: hidden; overscroll-behavior: none; }
 .watch-main { height: 100%; min-height: 0; overflow: clip; }
 .watch-main .page-scene { height: 100%; animation: none; }
-.watch-main .document-scrollbar, .watch-main ~ .document-scroll-fades { display: none; }
 
 /* Homepage customization keeps the browsing surface free of editing controls. */
 .continue-card { display: block; }
@@ -730,14 +730,14 @@ html[data-reduce-motion="true"] :is(.episode-range-popover, .episode-range-trigg
 
 .detail-heading .metadata { display: grid; max-width: 680px; gap: 8px; margin-top: 10px; }
 .detail-heading .metadata-facts, .detail-heading .metadata-audience { display: flex; flex-wrap: wrap; gap: 8px; }
-:is(.detail-heading, .poster-metadata) .metadata-chip { min-height: 29px; padding: 6px 9px; font-size: 12px; background: #d0cbd6; color: #302b36; }
-:is(.detail-heading, .poster-metadata) .metadata-format { background: #bca4d2; color: #30223e; }
-:is(.detail-heading, .poster-metadata) .metadata-episodes { background: #9dbbd8; color: #183149; }
-:is(.detail-heading, .poster-metadata) .metadata-status { background: #a4c7b0; color: #193629; }
-:is(.detail-heading, .poster-metadata) .metadata-rating { background: #ddc18a; color: #443316; }
-:is(.detail-heading, .poster-metadata) .rating-star { color: #684b1640; }
-:is(.detail-heading, .poster-metadata) .rating-star-fill { color: #684b16; }
-:is(.detail-heading, .poster-metadata) .metadata-popularity { background: #d5a0b7; color: #442536; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-chip { min-height: 29px; padding: 6px 9px; font-size: 12px; background: #d0cbd6; color: #302b36; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-format { background: #bca4d2; color: #30223e; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-episodes { background: #9dbbd8; color: #183149; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-status { background: #a4c7b0; color: #193629; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-rating { background: #ddc18a; color: #443316; }
+:is(.hero-content, .detail-heading, .poster-metadata) .rating-star { color: #684b1640; }
+:is(.hero-content, .detail-heading, .poster-metadata) .rating-star-fill { color: #684b16; }
+:is(.hero-content, .detail-heading, .poster-metadata) .metadata-popularity { background: #d5a0b7; color: #442536; }
 .detail-heading .hero-actions { margin-top: 20px; }
 .detail-actions { margin-top: 0; margin-bottom: 24px; flex-wrap: wrap; }
 .browse-intro { margin-bottom: 24px; }

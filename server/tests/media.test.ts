@@ -24,6 +24,21 @@ test('HLS rewrite includes nested playlists, segments, keys, maps and subtitle t
   assert.equal(result.includes('cdn.example'), false);
 });
 
+test('concurrent requests reuse a token and expiry leaves longer lived tokens intact', async t => {
+  let now = 100_000;
+  t.mock.method(Date, 'now', () => now);
+  const proxy = createMediaProxy();
+  const issue = () => proxy.issue('https://8.8.8.8/segment.ts');
+  const tokens = await Promise.all(Array.from({ length: 8 }, issue));
+  assert.equal(new Set(tokens).size, 1);
+  const short = 'https://8.8.8.8/short.ts';
+  await proxy.issue(short, {}, now + 10);
+  now += 10;
+  await proxy.issue('https://8.8.8.8/next.ts');
+  await assert.rejects(proxy.issue(short, {}, now), { code: 'SOURCE_EXPIRED' });
+  assert.equal(await issue(), tokens[0]);
+});
+
 test('media tokens are reusable, opaque and reject private addresses and unsafe URLs', async () => {
   const proxy = createMediaProxy();
   const first = await proxy.issue('https://8.8.8.8/video.m3u8');

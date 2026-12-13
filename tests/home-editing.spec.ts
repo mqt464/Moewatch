@@ -82,7 +82,7 @@ test('landscape cards show episode artwork, remaining time and progress on mobil
   await page.goto('/');
   const row = page.getByRole('region', { name: 'Watching', exact: true });
   await expect(row.locator('.continue-card')).toHaveCount(1);
-  await expect(row.getByText('10 minutes left')).toBeVisible();
+  await expect(row.getByRole('link', { name: /10 minutes left/ })).toBeVisible();
   await expect(row.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '50');
   await expect(row.locator('.progress-track > span')).toHaveCSS('transform', 'matrix(0.5, 0, 0, 1, 0, 0)');
   await expect(row.locator('img')).toHaveAttribute('src', 'https://example.com/episode.jpg');

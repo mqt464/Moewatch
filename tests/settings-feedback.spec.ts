@@ -48,13 +48,16 @@ test('copy feedback retries a failed clipboard write and returns to Copy without
   });
   await page.goto('/settings/about');
   const button = page.getByRole('button', { name: 'Copy', exact: true });
-  const width = (await button.boundingBox())!.width;
+  // The press animation scales the painted button without changing layout.
+  const width = await button.evaluate(element => element.offsetWidth);
   await button.click();
-  await expect(page.getByRole('alert').filter({ hasText: 'Could not copy.' })).toBeVisible();
-  await page.getByRole('button', { name: 'Retry copy' }).click();
+  await expect(page.getByRole('button', { name: /^Could not copy\. Try again\./ })).toBeVisible();
+  const retry = page.getByRole('button', { name: 'Retry copy' });
+  expect(await retry.evaluate(element => element.offsetWidth)).toBe(width);
+  await retry.click();
   const copied = page.getByRole('button', { name: 'Copied', exact: true });
   await expect(copied).toBeVisible();
-  expect((await copied.boundingBox())!.width).toBeCloseTo(width, 1);
+  expect(await copied.evaluate(element => element.offsetWidth)).toBe(width);
   expect(await page.evaluate(() => document.documentElement.dataset.copiedText)).toMatch(/^Moewatch /);
   await page.clock.fastForward(2100);
   await expect(button).toBeVisible();

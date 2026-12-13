@@ -176,17 +176,17 @@ export class AccountService {
     if (!body.data || body.errors?.length) throw new ApiError('UPSTREAM_ERROR', 'AniList rejected the account request', 502);
     return body.data;
   }
-  async status(request: IncomingMessage): Promise<{ configured: boolean; user: Session['user']; error?: string }> {
+  async status(request: IncomingMessage, refreshProfile = false): Promise<{ configured: boolean; user: Session['user']; error?: string }> {
     if (!this.relayUrl() && !config()) return { configured: false, user: null };
     const hadCookie = Boolean(cookie(request, sessionCookie));
     const session = this.session(request);
     if (!session) return { configured: true, user: null, ...(hadCookie ? { error: 'Session expired' } : {}) };
-    if (!session.user) {
+    if (!session.user || refreshProfile) {
       try {
-        const data = await this.graph<{ Viewer: { id: number; name: string; avatar?: { large?: string } } }>(session, 'query { Viewer { id name avatar { large } } }', {}, AbortSignal.timeout(10_000));
+        const data = await this.graph<{ Viewer: { id: number; name: string; avatar?: { large?: string } } }>(session, 'query { Viewer { id name avatar { large } } }', {}, AbortSignal.timeout(10_000), refreshProfile);
         session.user = { id: data.Viewer.id, name: data.Viewer.name, avatar: data.Viewer.avatar?.large ?? '' };
         this.saveSessions();
-      } catch (error) { return { configured: true, user: null, error: error instanceof ApiError ? error.message : 'AniList account unavailable' }; }
+      } catch (error) { return { configured: true, user: session.expiresAt > Date.now() ? session.user : null, error: error instanceof ApiError ? error.message : 'AniList account unavailable' }; }
     }
     return { configured: true, user: session.user };
   }

@@ -39,6 +39,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     catch { current.current = freshAccount(); setState(current.current); setStorageError(true); }
   }
   const lastAutomaticAttempt = useRef(0);
+  const profileChecked = useRef(false);
   async function sync(manual = true) {
     if (busy.current || stopping.current) return;
     if (!manual && !Object.keys(current.current.pending).length && Date.now() - lastAutomaticAttempt.current < 3 * 60_000) return;
@@ -48,7 +49,9 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const run = generation.current;
     let settled = false;
     try {
-      const status = await apiRequest<{ configured: boolean; user: User | null; error?: string }>('/account');
+      const refreshProfile = !profileChecked.current;
+      profileChecked.current = true;
+      const status = await apiRequest<{ configured: boolean; user: User | null; error?: string }>('/account', refreshProfile ? { headers: { 'X-Moewatch-Profile-Refresh': '1' } } : undefined);
       if (run !== generation.current || stopping.current) return;
       setConfigured(status.configured);
       // An upstream failure must not detach an account or discard its queued edits.

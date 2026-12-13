@@ -11,7 +11,8 @@ test('settings dropdown supports selection, typeahead, disabled options and dism
   await expect(second).toBeFocused();
   await expect(page.getByRole('option', { name: 'Unavailable' })).toBeDisabled();
   await page.keyboard.press('Enter');
-  await expect(trigger).toHaveText('Second');
+  await expect(trigger).toHaveAttribute('value', 'second');
+  await expect(trigger.locator('.text-motion > [aria-hidden], [data-text-motion=off]')).toContainText('Second');
   await expect(trigger).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.press('ArrowDown');
@@ -20,11 +21,13 @@ test('settings dropdown supports selection, typeahead, disabled options and dism
   await expect(page.getByRole('option', { name: 'First', exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
-  await expect(trigger).toHaveText('Second');
+  await expect(trigger).toHaveAttribute('value', 'second');
+  await expect(trigger.locator('.text-motion > [aria-hidden], [data-text-motion=off]')).toContainText('Second');
   await trigger.click();
   await page.getByRole('heading', { name: 'Settings controls' }).click();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await trigger.click();
+  await expect(second).toBeFocused();
   await page.keyboard.press('Tab');
   await expect(page.getByRole('combobox', { name: 'Multiple choices', exact: true })).toBeFocused();
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');

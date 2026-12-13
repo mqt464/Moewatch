@@ -13,7 +13,8 @@ test('normal dropdown supports selecting and deselecting several options', async
   await list.getByRole('option', { name: 'First' }).click();
   await page.keyboard.press('Escape');
   await expect(trigger).toBeFocused();
-  await expect(trigger).toHaveText('Second');
+  await expect(trigger).toHaveAttribute('value', 'second');
+  await expect(trigger.locator('.text-motion > [aria-hidden], [data-text-motion=off]')).toContainText('Second');
 });
 
 test('home handles support keyboard and pointer reordering', async ({ page }) => {

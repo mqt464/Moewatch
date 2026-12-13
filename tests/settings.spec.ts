@@ -21,6 +21,8 @@ test('profile menu supports keyboard navigation, dismissal and account settings'
   await expect(page).toHaveURL('/settings');
   await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
   await trigger.click();
+  await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('menu')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   await expect(trigger).toBeFocused();

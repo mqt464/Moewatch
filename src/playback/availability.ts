@@ -1,10 +1,15 @@
 import { useEffect, useState } from 'react';
 import { fetchAvailability } from '../api';
-import type { AudioPreference, AvailabilityResponse, ProviderPreference } from '../../shared/api';
+import type { AudioPreference, AvailabilityResponse, ProviderAvailability, ProviderPreference } from '../../shared/api';
 import { canTryEpisodeAudio, providerIds } from '../../shared/api';
 
 export function availableEpisodes(availability: AvailabilityResponse | null, audio: AudioPreference, provider: ProviderPreference = 'auto', fallback = false): number[] {
   return [...new Set((availability?.providers ?? []).filter(entry => entry.status === 'available' && (provider === 'auto' || entry.provider === provider)).flatMap(entry => entry.episodes.filter(episode => episode.kind === 'regular' && (canTryEpisodeAudio(episode, audio) || fallback && canTryEpisodeAudio(episode, audio === 'sub' ? 'dub' : 'sub'))).map(episode => episode.number)))].sort((first, second) => first - second);
+}
+
+function offersEpisode(entry: ProviderAvailability, episode: number, audio: AudioPreference) {
+  return entry.status === 'available' && entry.episodes.some(item =>
+    item.number === episode && item.kind === 'regular' && canTryEpisodeAudio(item, audio));
 }
 
 export function playbackAudio(availability: AvailabilityResponse | null, episode: number, preferred: AudioPreference, provider: ProviderPreference): AudioPreference {
@@ -12,7 +17,8 @@ export function playbackAudio(availability: AvailabilityResponse | null, episode
   // Wait for all candidates so a fast sub result cannot override a pending dub result.
   if (!entries.length || provider === 'auto' && entries.length < providerIds.length) return preferred;
   const other = preferred === 'sub' ? 'dub' : 'sub';
-  return !availableEpisodes(availability, preferred, provider).includes(episode) && availableEpisodes(availability, other, provider).includes(episode) ? other : preferred;
+  if (entries.some(entry => offersEpisode(entry, episode, preferred))) return preferred;
+  return entries.some(entry => offersEpisode(entry, episode, other)) ? other : preferred;
 }
 
 export function useAvailability(animeId: number, enabled = true) {
@@ -41,5 +47,5 @@ export function useAvailability(animeId: number, enabled = true) {
 export function providerUnavailable(availability: AvailabilityResponse | null, episode: number, audio: AudioPreference, provider: ProviderPreference): boolean {
   const entries = (availability?.providers ?? []).filter(entry => provider === 'auto' || entry.provider === provider);
   if (!entries.length || provider === 'auto' && entries.length < providerIds.length) return false;
-  return entries.every(entry => entry.status === 'not-found' || entry.status === 'available' && !entry.episodes.some(item => item.number === episode && item.kind === 'regular' && canTryEpisodeAudio(item, audio)));
+  return entries.every(entry => entry.status === 'not-found' || entry.status === 'available' && !offersEpisode(entry, episode, audio));
 }

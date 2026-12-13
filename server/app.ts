@@ -371,7 +371,7 @@ export function createApiHandler(options: AppOptions = {}) {
       }
       if (route.startsWith('account')) {
         const callbackUrl = new URL('/api/v1/account/callback', process.env.MOEWATCH_PUBLIC_ORIGIN || authority.origin).toString();
-        if (method === 'GET' && route === 'account') return send(response, 200, await account.status(request));
+        if (method === 'GET' && route === 'account') return send(response, 200, await account.status(request, request.headers['x-moewatch-profile-refresh'] === '1'));
         if (method === 'POST' && route === 'account/login/start') return send(response, 200, await account.startLogin(request, response, controller.signal));
         if (method === 'POST' && route === 'account/login/poll') return send(response, 200, await account.pollLogin(request, response, controller.signal));
         if (method === 'POST' && route === 'account/login/cancel') { account.cancelLogin(request, response); return send(response, 200, { ok: true }); }

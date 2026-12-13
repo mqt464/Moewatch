@@ -1,63 +1,33 @@
+/* Overlay scrollbars never reserve layout space. Native scrolling stays intact. */
+@media (forced-colors: none) {
+  * { scrollbar-width: none !important; }
+  *::-webkit-scrollbar { display: none; width: 0; height: 0; }
+}
 .scroll-frame { position: relative; isolation: isolate; min-width: 0; min-height: 0; }
 .scroll-area { width: 100%; height: 100%; overflow: auto; }
-.scroll-fades { position: absolute; z-index: 1; inset: 0; pointer-events: none; }
-.document-scroll-fades { position: fixed; z-index: 9; }
-.scroll-fades > span { position: absolute; opacity: 0; pointer-events: none; transition: opacity var(--motion-page, 220ms) ease; }
-.scroll-fade-top { top: 0; right: 0; left: 0; height: var(--scroll-edge-fade-top, 24px); background: linear-gradient(var(--scroll-area-background, transparent), transparent); }
-.scroll-fade-bottom { bottom: 0; right: 0; left: 0; height: var(--scroll-edge-fade-bottom, 44px); background: linear-gradient(transparent, var(--scroll-area-background, transparent)); }
-.scroll-fade-left { top: 0; bottom: 0; left: 0; width: var(--scroll-edge-fade-left, 24px); background: linear-gradient(to right, var(--scroll-area-background, transparent), transparent); }
-.scroll-fade-right { top: 0; bottom: 0; right: 0; width: var(--scroll-edge-fade-right, 44px); background: linear-gradient(to left, var(--scroll-area-background, transparent), transparent); }
-.scroll-fades[data-top=true] > .scroll-fade-top,
-.scroll-fades[data-bottom=true] > .scroll-fade-bottom,
-.scroll-fades[data-left=true] > .scroll-fade-left,
-.scroll-fades[data-right=true] > .scroll-fade-right { opacity: 1; }
-@media (prefers-reduced-motion: reduce) {
-  .scroll-fades > span { transition: none; }
-}
-html[data-reduce-motion=true] .scroll-fades > span { transition: none; }
+[data-scroll-controls] { display: contents; }
+[data-scroll-overlay] { z-index: 1000; pointer-events: none; }
+[data-scroll-overlay] [data-edge] { position: absolute; pointer-events: none; transition: opacity 150ms ease; }
+[data-edge=top] { inset: 0 0 auto; transform-origin: top; background: linear-gradient(var(--scroll-background), transparent); }
+[data-edge=bottom] { inset: auto 0 0; transform-origin: bottom; background: linear-gradient(transparent, var(--scroll-background)); }
+[data-edge=left] { inset: 0 auto 0 0; transform-origin: left; background: linear-gradient(to right, var(--scroll-background), transparent); }
+[data-edge=right] { inset: 0 0 0 auto; transform-origin: right; background: linear-gradient(to left, var(--scroll-background), transparent); }
+[data-scroll-overlay] [data-axis] { position: absolute; opacity: 0; pointer-events: auto; touch-action: none; outline: none; transition: opacity 300ms ease; }
+[data-scroll-overlay] [hidden] { display: none; }
+[data-scroll-overlay] [data-axis=y] { right: 0; top: 4px; bottom: 4px; width: 24px; }
+[data-scroll-overlay] [data-axis=x] { bottom: 0; left: 4px; right: 4px; height: 24px; }
+[data-scroll-overlay] [data-axis] > span { display: block; position: absolute; border-radius: 999px; background: color-mix(in srgb, var(--muted) 78%, transparent); box-shadow: 0 0 0 1px #0002; transition: width 120ms ease, height 120ms ease; }
+[data-scroll-overlay] [data-axis=y] > span { right: 3px; width: 5px; }
+[data-scroll-overlay] [data-axis=x] > span { bottom: 3px; height: 5px; }
+[data-scroll-overlay][data-active=true] [data-axis], [data-scroll-overlay] [data-axis]:focus-visible { opacity: 1; transition-duration: 120ms; }
+[data-scroll-overlay][data-hover=true] [data-axis=y] > span, [data-scroll-overlay][data-dragging=true] [data-axis=y] > span { width: 10px; }
+[data-scroll-overlay][data-hover=true] [data-axis=x] > span, [data-scroll-overlay][data-dragging=true] [data-axis=x] > span { height: 10px; }
+[data-scroll-overlay] [data-axis]:focus-visible > span { outline: 2px solid var(--pink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { [data-scroll-overlay] * { transition: none !important; } }
+html[data-reduce-motion=true] [data-scroll-overlay] * { transition: none !important; }
 @media (forced-colors: active) {
-  .scroll-fades { display: none; }
+  * { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+  [data-scroll-controls], [data-scroll-overlay] { display: none; }
 }
 
-@media screen and (forced-colors: none) {
-  :where([data-rei-scrollbar-colors]) { scrollbar-color: auto !important; }
-  :where(*)::-webkit-scrollbar { width: 6px; height: 6px; }
-  :where(*)::-webkit-scrollbar-track { background: var(--rei-website-scrollbar-track, transparent); }
-  :where(*)::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
-  :where(*)::-webkit-scrollbar-thumb {
-    border: 1px solid transparent;
-    border-radius: 999px;
-    background: var(--rei-website-scrollbar-thumb, color-mix(in srgb, var(--muted) 60%, transparent));
-    background-clip: padding-box;
-  }
-  :where([data-rei-scrollbar-active])::-webkit-scrollbar-thumb {
-    background-color: var(--rei-website-scrollbar-thumb, var(--muted));
-  }
-  :where(*)::-webkit-scrollbar-corner { background: var(--rei-website-scrollbar-track, transparent); }
-}
-
-
-@media screen and (forced-colors: none) {
-  html[data-overlay-scrollbar] { scrollbar-width: none; }
-  html[data-overlay-scrollbar]::-webkit-scrollbar { width: 0; height: 0; }
-}
-.document-scrollbar {
-  position: fixed;
-  right: 0;
-  z-index: 59;
-  width: 8px;
-  border: 2px solid transparent;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 60%, transparent);
-  background-clip: padding-box;
-  touch-action: none;
-  cursor: default;
-}
-.document-scrollbar:focus-visible,
-html[data-rei-scrollbar-active] .document-scrollbar { background-color: var(--muted); }
-@media (hover: hover) and (pointer: fine) {
-.document-scrollbar:hover { background-color: var(--muted); }
-}
-@media (forced-colors: active) {
-  .document-scrollbar { display: none; }
-}
+@media (hover: none) and (pointer: coarse) { [data-scroll-overlay] [data-axis] { pointer-events: none; } }

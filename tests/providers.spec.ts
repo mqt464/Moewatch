@@ -152,7 +152,9 @@ test('provider configuration and audio preferences retain the existing controls'
   await page.goto('/settings/playback');
   await selectChoice(page.getByRole('combobox', { name: 'Preferred audio' }), 'dub');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Preferred audio' })).toHaveText('Dubbed');
+  const audio = page.getByRole('combobox', { name: 'Preferred audio' });
+  await expect(audio).toHaveAttribute('value', 'dub');
+  await expect(audio.locator('.text-motion > [aria-hidden], [data-text-motion=off]')).toHaveText('Dubbed');
   await expect(page.locator('.provider-health-indicator')).toHaveCount(providerIds.length * 2);
   await expect(page.locator('[data-provider-id]')).toHaveCount(providerIds.length);
 });

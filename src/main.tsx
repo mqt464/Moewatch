@@ -25,7 +25,7 @@ document.addEventListener('contextmenu', event => event.preventDefault());
 import { connectSharedStorage } from './sharedStorage';
 import { checkDesktopUpdates } from './settings/DesktopUpdates';
 void checkDesktopUpdates().catch(() => {});
-import { DocumentScrollbar } from './DocumentScrollbar';
+import { Scrollbars } from './Scrollbar';
 import React, { Component, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createBrowserRouter, RouterProvider, NavLink, Outlet, useLocation, useNavigate, useViewTransitionState, useParams, useSearchParams } from 'react-router-dom';
@@ -36,7 +36,7 @@ import { heroFraming } from './artwork';
 import { featuredHero, heroCandidates } from './featured';
 import { HeroDots } from './HeroDots';
 import { HeroMetadata, RatingBadge, PopularityBadge, EpisodesBadge, YearBadge } from './HeroMetadata';
-import { emptyLibrary, episodeNumber, libraryStatus, type Library, type Progress } from './library';
+import { emptyLibrary, episodeNumber, recommendationSeeds, savedStatus, type Library, type Progress } from './library';
 import { AccountProvider, useAccount } from './AccountContext';
 import './styles.css';
 import { PreferencesProvider, usePreferences } from './PreferencesContext';
@@ -44,7 +44,7 @@ import { ProfileMenu } from './ProfileMenu';
 import { ListStatus, listStatusLabels } from './ListStatus';
 import { FavouriteButton } from './FavouriteButton';
 import { SettingsPage } from './settings/SettingsPage';
-import { ScrollArea, ScrollFades } from './ScrollArea';
+import { ScrollArea } from './ScrollArea';
 import { WatchPlayer } from './playback/WatchPlayer';
 import { WatchpartyProvider } from './playback/Watchparty';
 import { availableEpisodes, useAvailability } from './playback/availability';
@@ -99,7 +99,7 @@ function Header() {
   </>;
 }
 
-function Poster({ anime, showBadges = false, watching = false, progress }: { anime: Anime; showYear?: boolean; showBadges?: boolean; watching?: boolean; progress?: Progress }) {
+function Poster({ anime, showBadges = false, watching = false, progress }: { anime: Anime; showBadges?: boolean; watching?: boolean; progress?: Progress }) {
   const { preferences } = usePreferences();
   const { statusFor } = useAccount();
   const listStatus = showBadges ? statusFor(anime) : null;
@@ -137,7 +137,9 @@ function Carousel({ title, href, count, wide = false, children }: { title: strin
   function measure() {
     const element = rail.current;
     if (!element) return;
-    setPosition({ previous: element.scrollLeft > 2, next: element.scrollLeft + element.clientWidth < element.scrollWidth - 2 });
+    const previous = element.scrollLeft > 2;
+    const next = element.scrollLeft + element.clientWidth < element.scrollWidth - 2;
+    setPosition(current => current.previous === previous && current.next === next ? current : { previous, next });
   }
   useEffect(() => {
     const element = rail.current;
@@ -180,10 +182,7 @@ function Recommended() {
 }
 
 function RecommendedResults({ userId, library, accountLoading, lastSynced }: { userId: number; library: Library; accountLoading: boolean; lastSynced: number | null }) {
-  const seeds = [...new Set([
-    ...library.saved.filter(anime => ['COMPLETED', 'CURRENT', 'REPEATING'].includes(libraryStatus(library, anime) ?? '')).map(anime => anime.id),
-    ...library.progress.filter(item => libraryStatus(library, item.anime) !== 'DROPPED').map(item => item.anime.id),
-  ])].slice(0, 10).join(',');
+  const seeds = recommendationSeeds(library).join(',');
   const [titles, setTitles] = useState<Anime[] | null>(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -267,7 +266,7 @@ function Home() {
     const first = featuredHero.current();
     return first ? [first, ...heroCandidates(titles ?? curated).filter(anime => anime.id !== first.id)].slice(0, 4) : [];
   }, [titles]);
-  const watching = library.saved.filter(anime => ['CURRENT', 'REPEATING'].includes(libraryStatus(library, anime) ?? ''));
+  const watching = library.saved.filter(anime => ['CURRENT', 'REPEATING'].includes(savedStatus(library, anime)));
   const resume = library.progress.find(item => item.anime.id === featured?.id);
   function renderRow(id: HomeRowId): React.ReactNode {
     if (id === 'watching') return watching.length ? <Carousel title="Watching" count={watching.length} wide={layout.continueStyle === 'landscape'}>{watching.map(anime => layout.continueStyle === 'landscape' ? <ContinueCard key={anime.id} anime={anime} progress={library.progress.find(item => item.anime.id === anime.id)} /> : <Poster key={anime.id} anime={anime} showBadges watching progress={library.progress.find(item => item.anime.id === anime.id)} />)}</Carousel> : editing ? <p>No watching titles</p> : null;
@@ -380,7 +379,7 @@ function MyList() {
   return <div className="content-wrap page-content">
     <h1 className="page-title">My List</h1>
     {library.saved.length ? groups.map(group => {
-      const titles = library.saved.filter(anime => group.statuses.includes(libraryStatus(library, anime) ?? ''));
+      const titles = library.saved.filter(anime => group.statuses.includes(savedStatus(library, anime)));
       return titles.length > 0 && <section className="library-group" key={group.title} aria-labelledby={`list-${group.title.toLowerCase()}`}>
         <h2 id={`list-${group.title.toLowerCase()}`}>{group.title}</h2>
         <div className="poster-grid saved-grid">{titles.map(anime => <div className="saved-poster" key={anime.id}><Poster anime={anime} progress={library.progress.find(item => item.anime.id === anime.id)} /><ListStatus anime={anime} compact /></div>)}</div>
@@ -491,7 +490,7 @@ function App() {
   const { library, toggle, update, storageError } = useAccount();
   const location = useLocation();
   useLayoutEffect(() => { window.scrollTo({ top: 0 }); const main = document.getElementById('main'); main?.focus({ preventScroll: true }); }, [location.pathname]);
-  return <SkulletProvider mode="dark" theme={{ dark: { base: '#211b21', highlight: '#3b2d37' }, animation: preferences.reduceMotion ? 'none' : 'shimmer' }} reveal={{ hold: 0, duration: preferences.reduceMotion ? 0 : 160 }}><LibraryContext.Provider value={{ library, toggle, update }}>{!location.pathname.startsWith('/watch/') && <Header />}<main id="main" className={location.pathname.startsWith('/watch/') ? 'watch-main' : undefined} tabIndex={-1}><div className="page-scene" key={location.pathname.startsWith('/watch/') ? '/watch' : location.pathname}><Outlet /></div>{!location.pathname.startsWith('/watch/') && <DocumentScrollbar />}</main>{storageError && <div className="storage-warning" role="status">Browser storage is unavailable. Your list and history won’t survive a refresh.</div>}</LibraryContext.Provider></SkulletProvider>;
+  return <SkulletProvider mode="dark" theme={{ dark: { base: '#211b21', highlight: '#3b2d37' }, animation: preferences.reduceMotion ? 'none' : 'shimmer' }} reveal={{ hold: 0, duration: preferences.reduceMotion ? 0 : 160 }}><LibraryContext.Provider value={{ library, toggle, update }}>{!location.pathname.startsWith('/watch/') && <Header />}<main id="main" className={location.pathname.startsWith('/watch/') ? 'watch-main' : undefined} tabIndex={-1}><div className="page-scene" key={location.pathname.startsWith('/watch/') ? '/watch' : location.pathname}><Outlet /></div></main>{storageError && <div className="storage-warning" role="status">Browser storage is unavailable. Your list and history won’t survive a refresh.</div>}</LibraryContext.Provider></SkulletProvider>;
 }
 
 class ErrorBoundary extends Component<{ children: React.ReactNode }, { failed: boolean }> {
@@ -512,4 +511,4 @@ const router = createBrowserRouter([{ element: <WatchpartyProvider><App /></Watc
   { path: '/watch/:id/:episode', element: <Watch /> },
   { path: '*', element: <><title>Page not found — Moewatch</title><ErrorPage /></> },
 ] }]);
-void connectSharedStorage().catch(() => {}).finally(() => createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><PreferencesProvider><AccountProvider><DownloadsProvider><RouterProvider router={router} /><AppToaster /><ScrollFades /></DownloadsProvider></AccountProvider></PreferencesProvider></ErrorBoundary></React.StrictMode>));
+void connectSharedStorage().catch(() => {}).finally(() => createRoot(document.getElementById('root')!).render(<React.StrictMode><ErrorBoundary><PreferencesProvider><AccountProvider><DownloadsProvider><RouterProvider router={router} /><AppToaster /><Scrollbars /></DownloadsProvider></AccountProvider></PreferencesProvider></ErrorBoundary></React.StrictMode>));

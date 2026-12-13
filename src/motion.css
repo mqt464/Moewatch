@@ -5,14 +5,12 @@
 .cinema-panel { --surface-duration: var(--motion-popover); --surface-hidden: translateY(8px) scale(.98); transform-origin: bottom right; }
 :is(.motion-popover,.cinema-panel)[data-open="false"] { opacity: 0; transform: var(--surface-hidden); transition-duration: var(--motion-exit); pointer-events: none; }
 @starting-style { :is(.motion-popover,.cinema-panel)[data-open="true"] { opacity: 0; transform: var(--surface-hidden); } }
-:is(.motion-popover,.cinema-panel)[data-instant="true"] { transition: none !important; }
 @media(max-width:600px) and (pointer:fine) {
- .cinema-panel { --surface-duration: var(--motion-popover); --surface-hidden: translateY(4px) scale(.98); transform-origin: bottom right; }
+ .cinema-panel { --surface-hidden: translateY(4px) scale(.98); }
 }
 @media(max-width:600px) {
  .series-facts { opacity: 0; transition: height var(--motion-expand) var(--ease-out), opacity var(--motion-expand) var(--ease-out); }
  .series-facts[data-open="true"] { opacity: 1; }
- .series-facts[data-instant="true"] { transition: none !important; }
  .series-details-toggle svg { transition: transform var(--motion-fast) var(--ease-out); }
  html[data-input="keyboard"] .series-details-toggle svg { transition: none; }
 }
@@ -21,7 +19,7 @@
  .next-preview { transform: translateY(8px) scale(.98); transition: opacity var(--motion-preview) var(--ease-out), transform var(--motion-preview) var(--ease-out), visibility var(--motion-preview); }
  .next-control:hover .next-preview { opacity: 1; visibility: visible; transform: none; }
 }
-html[data-input="keyboard"] .next-control:focus-within .next-preview { opacity: 1; visibility: visible; transform: none; transition: none !important; }
+html[data-input="keyboard"] .next-control:focus-within .next-preview { opacity: 1; visibility: visible; transform: none; }
 
 @media(prefers-reduced-motion:reduce) {
 

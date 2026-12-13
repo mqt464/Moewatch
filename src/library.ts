@@ -19,17 +19,21 @@ function validAnime(value: unknown): value is Anime {
 
 export function readLibrary(raw: string | null): Library {
   try {
-    const value = JSON.parse(raw || 'null');
-    if (!value || !Array.isArray(value.saved) || !Array.isArray(value.progress)) return emptyLibrary;
-    return {
-      saved: value.saved.filter(validAnime),
-      ...(Number.isFinite(value.historyClearedAt) && value.historyClearedAt > 0 ? { historyClearedAt: value.historyClearedAt } : {}),
-      ...(value.statuses && typeof value.statuses === 'object' ? { statuses: Object.fromEntries(Object.entries(value.statuses).filter(([id, status]) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && accountStatuses.includes(status as AccountStatus))) as Record<string, AccountStatus> } : {}),
-      progress: value.progress.filter((item: Progress) => validAnime(item?.anime) && Number.isInteger(item.episode) && item.episode > 0 && Number.isFinite(item.time) && item.time >= 0 && Number.isFinite(item.duration) && item.duration > 0),
-    };
+    return validateLibrary(JSON.parse(raw || 'null'));
   } catch {
     return emptyLibrary;
   }
+}
+
+export function validateLibrary(input: unknown): Library {
+  const value = input as Partial<Library> | null;
+  if (!value || !Array.isArray(value.saved) || !Array.isArray(value.progress)) return emptyLibrary;
+  return {
+    saved: value.saved.filter(validAnime),
+    ...(typeof value.historyClearedAt === 'number' && Number.isFinite(value.historyClearedAt) && value.historyClearedAt > 0 ? { historyClearedAt: value.historyClearedAt } : {}),
+    ...(value.statuses && typeof value.statuses === 'object' ? { statuses: Object.fromEntries(Object.entries(value.statuses).filter(([id, status]) => Number.isSafeInteger(Number(id)) && Number(id) > 0 && accountStatuses.includes(status as AccountStatus))) as Record<string, AccountStatus> } : {}),
+    progress: value.progress.filter((item: Progress) => validAnime(item?.anime) && Number.isInteger(item.episode) && item.episode > 0 && Number.isFinite(item.time) && item.time >= 0 && Number.isFinite(item.duration) && item.duration > 0),
+  };
 }
 
 export function toggleSaved(library: Library, anime: Anime): Library {
@@ -52,8 +56,27 @@ export function episodeNumber(value: string | undefined, total: number | null): 
   return Number.isSafeInteger(episode) && episode >= 1 && episode <= 100000 ? (total ? Math.min(episode, total) : episode) : 1;
 }
 
+export function savedStatus(library: Library, anime: Anime): AccountStatus {
+  return library.statuses?.[anime.id] ?? 'PLANNING';
+}
+export function recommendationSeeds(library: Library): number[] {
+  const seeds = new Set<number>();
+  const dropped = new Set<number>();
+  for (const anime of library.saved) {
+    const status = savedStatus(library, anime);
+    if (status === 'DROPPED') dropped.add(anime.id);
+    if (status === 'CURRENT' || status === 'COMPLETED' || status === 'REPEATING') seeds.add(anime.id);
+    if (seeds.size === 10) return [...seeds];
+  }
+  for (const { anime } of library.progress) {
+    if (!dropped.has(anime.id)) seeds.add(anime.id);
+    if (seeds.size === 10) break;
+  }
+  return [...seeds];
+}
+
 export function libraryStatus(library: Library, anime: Anime): AccountStatus | null {
-  return library.saved.some(item => item.id === anime.id) ? library.statuses?.[anime.id] ?? 'PLANNING' : null;
+  return library.saved.some(item => item.id === anime.id) ? savedStatus(library, anime) : null;
 }
 export function setLibraryStatus(library: Library, anime: Anime, status: AccountStatus | null): Library {
   const statuses = { ...library.statuses };

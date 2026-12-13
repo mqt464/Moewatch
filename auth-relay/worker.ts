@@ -95,6 +95,8 @@ export class SigninCoordinator {
       state.storage.sql.exec('CREATE TABLE IF NOT EXISTS logins (id TEXT PRIMARY KEY, challenge TEXT NOT NULL, expires INTEGER NOT NULL, phase TEXT NOT NULL, state TEXT, browser TEXT, token TEXT, tokenExpires INTEGER, nextClaim INTEGER NOT NULL DEFAULT 0)');
       state.storage.sql.exec('CREATE INDEX IF NOT EXISTS login_state ON logins(state)');
       state.storage.sql.exec('CREATE TABLE IF NOT EXISTS rates (source TEXT PRIMARY KEY, expires INTEGER NOT NULL, count INTEGER NOT NULL, starts INTEGER NOT NULL)');
+      state.storage.sql.exec('CREATE INDEX IF NOT EXISTS rates_expiry ON rates(expires)');
+      state.storage.sql.exec('CREATE INDEX IF NOT EXISTS logins_expiry ON logins(expires)');
       await this.cleanup();
     });
   }
@@ -102,7 +104,8 @@ export class SigninCoordinator {
   private login(id: string) { return this.rows<Login>('SELECT * FROM logins WHERE id = ?', id)[0]; }
   private async cleanup() {
     const time = Date.now(); this.rows('DELETE FROM logins WHERE expires <= ?', time); this.rows('DELETE FROM rates WHERE expires <= ?', time);
-    const next = this.rows<{ expires: number | null }>('SELECT MIN(expires) AS expires FROM (SELECT expires FROM logins UNION ALL SELECT expires FROM rates)')[0]?.expires;
+    // Each inner MIN reads the first index entry. The outer MIN ignores empty tables.
+    const next = this.rows<{ expires: number | null }>('SELECT MIN(expires) AS expires FROM (SELECT MIN(expires) AS expires FROM logins UNION ALL SELECT MIN(expires) FROM rates)')[0]?.expires;
     if (next !== null && next !== undefined) await this.state.storage.setAlarm(Math.max(time + 1000, next));
   }
   async alarm() { await this.cleanup(); }

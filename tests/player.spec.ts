@@ -27,8 +27,16 @@ async function fixture(page:Page, options: { waitForMedia?: boolean; hls?: boole
        this.onmessage?.({ data: JSON.stringify(value) } as MessageEvent);
      };
      private fail = () => this.onerror?.();
-     constructor() { window.addEventListener('fixture-party-state', this.receive); window.addEventListener('fixture-party-error', this.fail); }
-     close() { window.removeEventListener('fixture-party-state', this.receive); window.removeEventListener('fixture-party-error', this.fail); }
+     constructor() {
+       window.addEventListener('fixture-party-state', this.receive);
+       window.addEventListener('fixture-party-error', this.fail);
+       document.documentElement.dataset.fixturePartyConnected = 'true';
+     }
+     close() {
+       window.removeEventListener('fixture-party-state', this.receive);
+       window.removeEventListener('fixture-party-error', this.fail);
+       delete document.documentElement.dataset.fixturePartyConnected;
+     }
    } });
  });
  await page.route('**/api/v1/**',async route=>{
@@ -880,6 +888,7 @@ test('an accepted Discord invite opens its episode from home without automatical
   await fixture(page, { party: true });
   await page.goto('/');
   await expect(page.locator('main')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-fixture-party-connected', 'true');
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('fixture-party-state', { detail: {
     enabled: true, active: false, destination: { animeId: 154587, episode: 3 }, room: '', self: '10', members: [], playback: null, error: '',
   } })));

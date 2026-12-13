@@ -45,6 +45,7 @@ test('home rows reveal independently instead of waiting for every request', asyn
   await expect(page.getByRole('heading', { name: 'Trending', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Loaded anime' })).toBeVisible();
   await expect(page.locator('.home-content > [skullet-reveal][aria-busy="true"]')).toHaveCount(3);
+  await expect(page.getByRole('scrollbar', { name: 'Action carousel horizontal' })).toHaveCount(0);
   release();
   await expect(page.locator('.home-content > [skullet-reveal][aria-busy="true"]')).toHaveCount(0);
   await expect(page.getByRole('heading', { name: 'Action', exact: true })).toBeVisible();

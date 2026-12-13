@@ -97,6 +97,9 @@ test('core screens have no serious accessibility violations', async ({ page }) =
   for (const route of ['/', '/browse', '/list', '/anime/154587', '/watch/154587/1', '/missing']) {
     await page.goto(route);
     await expect(page.locator('main')).toBeVisible();
+    // Audit the real controls once the inert placeholder tree has been replaced.
+    if (route === '/') await expect(page.getByRole('group', { name: 'Featured carousel', exact: true })).toBeVisible();
+    await expect(page.locator('main [skullet-loading]')).toHaveCount(0);
     const results = await new AxeBuilder({ page }).analyze();
     expect(results.violations.filter(violation => ['serious', 'critical'].includes(violation.impact || ''))).toEqual([]);
   }

@@ -20,8 +20,13 @@ export function createRelatedCalendarIds() {
     while (pending.length) {
       signal.throwIfAborted();
       const ids = pending.splice(0, 50);
-      const missing = ids.filter(id => cache.get(String(id)) === undefined);
-      const mediaNodes: unknown[] = ids.flatMap(id => { const media = cache.get(String(id)); return media ? [media] : []; });
+      const missing: number[] = [];
+      const mediaNodes: unknown[] = [];
+      for (const id of ids) {
+        const media = cache.get(String(id));
+        if (media === undefined) missing.push(id);
+        else mediaNodes.push(media);
+      }
       // Entity expiry owns freshness; a second full-query TTL must not extend it.
       if (missing.length) {
         const response = await anilist.request(`query CalendarRelations($ids: [Int]) {

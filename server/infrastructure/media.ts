@@ -172,6 +172,7 @@ export function createMediaProxy() {
   const agents = createMediaAgents();
   const tokens = new Map<string, Token>();
   const tokenKeys = new Map<string, string>();
+  let nextExpiry = Infinity;
   function remove(token: string) {
     const entry = tokens.get(token);
     if (entry) tokenKeys.delete(entry.key);
@@ -186,10 +187,22 @@ export function createMediaProxy() {
     const existing = tokenKeys.get(key);
     if (existing && (tokens.get(existing)?.expires ?? 0) > Date.now()) return `/media/${existing}`;
     await validated(url);
+    // Another request may have issued the same token during DNS validation.
+    const now = Date.now();
+    const concurrent = tokenKeys.get(key);
+    if (concurrent && (tokens.get(concurrent)?.expires ?? 0) > now) return `/media/${concurrent}`;
     const token = randomBytes(24).toString('base64url');
-    const expires = Math.min(Date.now() + mediaTokenTtlMs, expiresAt ?? Infinity);
-    if (expires <= Date.now()) throw new ApiError('SOURCE_EXPIRED', 'Media source expired', 410);
-    for (const [tokenId, item] of tokens) if (item.expires <= Date.now()) remove(tokenId);
+    const expires = Math.min(now + mediaTokenTtlMs, expiresAt ?? Infinity);
+    if (expires <= now) throw new ApiError('SOURCE_EXPIRED', 'Media source expired', 410);
+    // A playlist can issue thousands of tokens before even one expires.
+    if (now >= nextExpiry) {
+      nextExpiry = Infinity;
+      for (const [tokenId, item] of tokens) {
+        if (item.expires <= now) remove(tokenId);
+        else nextExpiry = Math.min(nextExpiry, item.expires);
+      }
+    }
+    nextExpiry = Math.min(nextExpiry, expires);
     while (tokens.size >= 16384) remove(tokens.keys().next().value!);
     tokens.set(token, { url: url.href, origin: url.origin, headers, expires, key, playlist });
     tokenKeys.set(key, token);

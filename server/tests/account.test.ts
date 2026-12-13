@@ -51,6 +51,8 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
   let favourite = false;
   let favouriteToggles = 0;
   let graphReads = 0;
+  let avatar = 'https://example.org/avatar.png';
+  let profileUnavailable = false;
   globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input);
     if (url === 'https://anilist.co/api/v2/oauth/token') { exchanges++; const body = JSON.parse(String(init?.body)); assert.equal(body.redirect_uri, `${root}/callback`); return Response.json({ access_token: 'private-token', expires_in: 3600 }); }
@@ -73,7 +75,7 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
           seed11: { recommendations: { nodes: [rec(20, 10)] } },
         } });
       }
-      if (body.query.includes('Viewer')) return Response.json({ data: { Viewer: { id: 55, name: 'Viewer', avatar: { large: 'https://example.org/avatar.png' } } } });
+      if (body.query.includes('Viewer')) return profileUnavailable ? new Response('', { status: 503 }) : Response.json({ data: { Viewer: { id: 55, name: 'Viewer', avatar: { large: avatar } } } });
       if (body.query.includes('ToggleLikeV2')) {
         assert.ok(['THREAD', 'THREAD_COMMENT'].includes(body.variables.type));
         assert.equal(body.variables.id, 123);
@@ -104,6 +106,21 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
     assert.equal(readFileSync(process.env.MOEWATCH_SESSION_FILE!, 'utf8').includes('private-token'), false);
     const account = await (await originalFetch(root, { headers: auth })).json();
     assert.equal(account.user.avatar, 'https://example.org/avatar.png');
+    avatar = 'https://example.org/new-avatar.png';
+    const beforeRefresh = graphReads;
+    const cachedProfile = await (await originalFetch(root, { headers: auth })).json();
+    assert.equal(cachedProfile.user.avatar, 'https://example.org/avatar.png');
+    assert.equal(graphReads, beforeRefresh);
+    const startupHeaders = { ...auth, 'X-Moewatch-Profile-Refresh': '1' };
+    const refreshedProfile = await (await originalFetch(root, { headers: startupHeaders })).json();
+    assert.equal(refreshedProfile.user.avatar, avatar);
+    assert.equal(graphReads, beforeRefresh + 1);
+    await originalFetch(root, { headers: auth });
+    assert.equal(graphReads, beforeRefresh + 1, 'routine sync must reuse the refreshed profile');
+    profileUnavailable = true;
+    const offlineProfile = await (await originalFetch(root, { headers: startupHeaders })).json();
+    assert.equal(offlineProfile.user.avatar, avatar, 'upstream failures must preserve the saved profile');
+    profileUnavailable = false;
     const likeUrl = root.replace(/account$/, 'discussions/like');
     for (const type of ['THREAD', 'THREAD_COMMENT']) {
       for (const expected of [true, false]) {
