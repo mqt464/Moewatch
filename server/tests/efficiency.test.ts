@@ -31,11 +31,13 @@ test('offline sync and favourite simulations preserve results and reduce repeate
     const { query, variables } = JSON.parse(String(options?.body));
     assert.equal([...query].filter(c => c === '{').length, [...query].filter(c => c === '}').length);
     if (query.includes('MediaListCollection')) {
-      const entries = Array.from({ length: size }, (_, index) => ({ id: index + 1, mediaId: index + 1, progress, status: 'CURRENT', updatedAt: 100 + progress, media: variables.details ? { id: index + 1, title: { romaji: `Anime ${index + 1}` }, description: 'Description '.repeat(100), characters: { edges: [] }, relations: { edges: [] } } : { id: index + 1 } }));
+      assert.doesNotMatch(query, /\.\.\.\s*@include/, 'AniList rejects untyped inline fragments with HTTP 500');
+      const details = query.includes('title {');
+      const entries = Array.from({ length: size }, (_, index) => ({ id: index + 1, mediaId: index + 1, progress, status: 'CURRENT', updatedAt: 100 + progress, media: details ? { id: index + 1, title: { romaji: `Anime ${index + 1}` }, description: 'Description '.repeat(100), characters: { edges: [] }, relations: { edges: [] } } : { id: index + 1 } }));
       const body = { data: { MediaListCollection: { hasNextChunk: false, lists: [{ entries }, { entries: entries.slice(0, 1) }] } } };
       const length = Buffer.byteLength(JSON.stringify(body));
       bytes += length;
-      if (variables.details) { fullReads++; fullBytes = length; } else compactReads++;
+      if (details) { fullReads++; fullBytes = length; } else compactReads++;
       return Response.json(body);
     }
     if (query.includes('FavouriteState')) { membershipReads++; return Response.json({ data: { Media: { isFavouriteBlocked: false }, Viewer: { favourites: { anime: { nodes: variables.page === 1 ? Array.from({ length: favouriteCount }, (_, i) => ({ id: 1000 + i })) : favourite ? [{ id: 1 }] : [], pageInfo: { hasNextPage: favouriteCount > 0 && variables.page === 1 } } } } } }); }

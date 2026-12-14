@@ -235,8 +235,8 @@ export class AccountService {
     const entries = new Map<number, AccountEntry>();
     for (let chunk = 1; chunk <= 100; chunk++) {
       const fetchChunk = (details: boolean) => this.graph<{ MediaListCollection: { hasNextChunk: boolean; lists: { entries: { id: number; mediaId: number; status: AccountStatus; progress: number; updatedAt: number; media: Parameters<typeof normalizeAnime>[0] }[] }[] } }>(session,
-        `query ($userId: Int!, $chunk: Int!, $details: Boolean!) { MediaListCollection(userId: $userId, type: ANIME, chunk: $chunk, perChunk: 500, sort: UPDATED_TIME_DESC) { hasNextChunk lists { entries { id mediaId status progress updatedAt media { id ... @include(if: $details) { ${libraryMediaFields} } } } } } }`,
-        { userId: user.id, chunk, details }, signal, request.headers['x-moewatch-refresh'] === '1' || details && request.headers['x-moewatch-metadata-refresh'] === '0', 'library');
+        `query ($userId: Int!, $chunk: Int!) { MediaListCollection(userId: $userId, type: ANIME, chunk: $chunk, perChunk: 500, sort: UPDATED_TIME_DESC) { hasNextChunk lists { entries { id mediaId status progress updatedAt media { ${details ? libraryMediaFields : 'id'} } } } } }`,
+        { userId: user.id, chunk }, signal, request.headers['x-moewatch-refresh'] === '1' || details && request.headers['x-moewatch-metadata-refresh'] === '0', 'library');
       const detailsKey = createHash('sha256').update(session.accessToken).digest('hex') + ':' + user.id + ':' + chunk;
       const cached = this.libraryDetails.get(detailsKey);
       let full = request.headers['x-moewatch-metadata-refresh'] !== '0' || !cached;
