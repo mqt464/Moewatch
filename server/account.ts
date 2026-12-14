@@ -4,11 +4,11 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { normalizeAnime } from '../src/catalog';
-import { accountStatuses, type AccountEntry, type AccountStatus } from '../shared/account';
+import { accountStatuses, type AccountEntry, type AccountStatus, type AccountUser } from '../shared/account';
 import { TtlCache } from './infrastructure/cache';
 import { ApiError } from './infrastructure/errors';
 
-type Session = { accessToken: string; expiresAt: number; user: { id: number; name: string; avatar: string } | null };
+type Session = { accessToken: string; expiresAt: number; user: AccountUser | null };
 type OAuthState = { expiresAt: number };
 type Config = { clientId: string; clientSecret: string } | null;
 const authorize = 'https://anilist.co/api/v2/oauth/authorize';
@@ -183,9 +183,13 @@ export class AccountService {
     if (!session) return { configured: true, user: null, ...(hadCookie ? { error: 'Session expired' } : {}) };
     if (!session.user || refreshProfile) {
       try {
-        const data = await this.graph<{ Viewer: { id: number; name: string; avatar?: { large?: string } } }>(session, 'query { Viewer { id name avatar { large } } }', {}, AbortSignal.timeout(10_000), refreshProfile);
-        session.user = { id: data.Viewer.id, name: data.Viewer.name, avatar: data.Viewer.avatar?.large ?? '' };
-        this.saveSessions();
+        const data = await this.graph<{ Viewer: { id: number; name: string; avatar?: { large?: string } } }>(session, 'query { Viewer { id name avatar { large } } }', {}, AbortSignal.timeout(10_000));
+        const { id, name, avatar } = data.Viewer;
+        const image = avatar?.large ?? '';
+        if (session.user?.id !== id || session.user.name !== name || session.user.avatar !== image) {
+          session.user = { id, name, avatar: image };
+          this.saveSessions();
+        }
       } catch (error) { return { configured: true, user: session.expiresAt > Date.now() ? session.user : null, error: error instanceof ApiError ? error.message : 'AniList account unavailable' }; }
     }
     return { configured: true, user: session.user };

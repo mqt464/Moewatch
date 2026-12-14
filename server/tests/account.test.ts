@@ -112,12 +112,16 @@ test('OAuth callback permits cross-site navigation, binds state to cookie and st
     assert.equal(cachedProfile.user.avatar, 'https://example.org/avatar.png');
     assert.equal(graphReads, beforeRefresh);
     const startupHeaders = { ...auth, 'X-Moewatch-Profile-Refresh': '1' };
+    await originalFetch(root, { headers: startupHeaders });
+    assert.equal(graphReads, beforeRefresh, 'a recent profile must not trigger another AniList request');
+    pacedAniList.expire('private-token');
     const refreshedProfile = await (await originalFetch(root, { headers: startupHeaders })).json();
     assert.equal(refreshedProfile.user.avatar, avatar);
     assert.equal(graphReads, beforeRefresh + 1);
     await originalFetch(root, { headers: auth });
     assert.equal(graphReads, beforeRefresh + 1, 'routine sync must reuse the refreshed profile');
     profileUnavailable = true;
+    pacedAniList.expire('private-token');
     const offlineProfile = await (await originalFetch(root, { headers: startupHeaders })).json();
     assert.equal(offlineProfile.user.avatar, avatar, 'upstream failures must preserve the saved profile');
     profileUnavailable = false;

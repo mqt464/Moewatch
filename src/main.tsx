@@ -176,9 +176,9 @@ function Carousel({ title, href, count, wide = false, children }: { title: strin
 const homeGenres = ['Action', 'Adventure', 'Slice of Life'];
 
 function Recommended() {
-  const { user, library, loading, lastSynced } = useAccount();
+  const { user, library, syncing, lastSynced } = useAccount();
   if (!user) return null;
-  return <RecommendedResults key={user.id} userId={user.id} library={library} accountLoading={loading} lastSynced={lastSynced} />;
+  return <RecommendedResults key={user.id} userId={user.id} library={library} accountLoading={syncing} lastSynced={lastSynced} />;
 }
 
 function RecommendedResults({ userId, library, accountLoading, lastSynced }: { userId: number; library: Library; accountLoading: boolean; lastSynced: number | null }) {

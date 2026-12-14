@@ -1,6 +1,30 @@
 import { test, expect } from '@playwright/test';
 import curated from '../src/curated.json' with { type: 'json' };
 
+test('startup restores sign-in while the profile refresh and list are still pending', async ({ page }) => {
+  await page.route('**/api/v1/**', route => route.abort());
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let profileRequests = 0;
+  await page.route('**/api/v1/account', async route => {
+    const refreshing = route.request().headers()['x-moewatch-profile-refresh'] === '1';
+    if (refreshing) { profileRequests++; await pending; }
+    await route.fulfill({ json: { configured: true, user: { id: 42, name: 'Test', avatar: refreshing ? '/new-avatar.png' : '/old-avatar.png' } } });
+  });
+  await page.route('**/api/v1/account/list', async route => {
+    await pending;
+    await route.fulfill({ json: { entries: [] } });
+  });
+  try {
+    await page.goto('/settings/account');
+    await expect(page.getByRole('button', { name: 'Sign out', exact: true })).toBeEnabled({ timeout: 2000 });
+    await expect.poll(() => profileRequests).toBe(1);
+    await expect(page.locator('.settings-avatar img')).toHaveAttribute('src', '/old-avatar.png');
+    release();
+    await expect(page.locator('.settings-avatar img')).toHaveAttribute('src', '/new-avatar.png');
+  } finally { release(); }
+});
+
 test('automatic focus refreshes are throttled, idle sync reads once, and manual Sync remains fresh', async ({ page }) => {
   await page.route('**/api/v1/**', route => route.abort());
   await page.route('**/api/v1/account', route => route.fulfill({ json: { configured: true, user: { id: 42, name: 'Test', avatar: '' } } }));

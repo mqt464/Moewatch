@@ -4,16 +4,16 @@ import { isTauri } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { apiRequest } from './api';
-import type { AccountEntry, AccountStatus } from '../shared/account';
+import type { AccountEntry, AccountStatus, AccountUser as User } from '../shared/account';
 import type { Anime } from './catalog';
 import { readLibrary, recordProgress, libraryStatus, setLibraryStatus, type Library, type Progress } from './library';
 import { editEntry, setEntryStatus, freshAccount, mergeRemote, readAccount, type AccountLibrary } from './accountSync';
 
-type User = { id: number; name: string; avatar: string };
 type AccountValue = { user: User | null; configured: boolean | null; loading: boolean; error: string; syncing: boolean; lastSynced: number | null; storageError: boolean; library: Library; restoreLibrary: (library: Library) => void; clearHistory: () => void; statusFor: (anime: Anime) => AccountStatus | null; setStatus: (anime: Anime, status: AccountStatus | null) => void; toggle: (anime: Anime) => void; update: (progress: Progress) => void; signingIn: boolean; cancelLogin: () => void; login: () => void; logout: () => Promise<void>; sync: () => Promise<void> };
 const Context = createContext<AccountValue>(null!);
 export const useAccount = () => useContext(Context);
 const guestKey = 'moewatch-library-v1';
+const readGuest = (raw: string | null) => ({ ...freshAccount(), library: readLibrary(raw) });
 const key = (id: number) => `moewatch-anilist-${id}-v1`;
 const message = (e: unknown) => e instanceof Error ? e.message : 'Account sync unavailable';
 export function AccountProvider({ children }: { children: ReactNode }) {
@@ -25,7 +25,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState('');
   const [syncing, setSyncing] = useState(false);
   const [storageError, setStorageError] = useState(false);
-  const [state, setState] = useState<AccountLibrary>(() => { try { return { ...freshAccount(), library: readLibrary(localStorage.getItem(guestKey)) }; } catch { return freshAccount(); } });
+  const [state, setState] = useState<AccountLibrary>(() => { try { return readGuest(localStorage.getItem(guestKey)); } catch { return freshAccount(); } });
   const current = useRef(state); const owner = useRef<User | null>(null); const generation = useRef(0); const busy = useRef(false); const stopping = useRef(false);
   function save(next: AccountLibrary) {
     current.current = next; setState(next);
@@ -33,9 +33,11 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     catch { setStorageError(true); }
   }
   function select(next: User | null) {
-    if (owner.current?.id === next?.id) { owner.current = next; setUser(next); return; }
-    generation.current++; owner.current = next; setUser(next);
-    try { const value = next ? readAccount(localStorage.getItem(key(next.id))) : { ...freshAccount(), library: readLibrary(localStorage.getItem(guestKey)) }; current.current = value; setState(value); }
+    const previous = owner.current;
+    owner.current = next; setUser(next);
+    if (previous?.id === next?.id) return;
+    generation.current++;
+    try { const value = next ? readAccount(localStorage.getItem(key(next.id))) : readGuest(localStorage.getItem(guestKey)); current.current = value; setState(value); }
     catch { current.current = freshAccount(); setState(current.current); setStorageError(true); }
   }
   const lastAutomaticAttempt = useRef(0);
@@ -49,14 +51,13 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     const run = generation.current;
     let settled = false;
     try {
-      const refreshProfile = !profileChecked.current;
-      profileChecked.current = true;
-      const status = await apiRequest<{ configured: boolean; user: User | null; error?: string }>('/account', refreshProfile ? { headers: { 'X-Moewatch-Profile-Refresh': '1' } } : undefined);
+      const status = await apiRequest<{ configured: boolean; user: User | null; error?: string }>('/account');
       if (run !== generation.current || stopping.current) return;
       setConfigured(status.configured);
       // An upstream failure must not detach an account or discard its queued edits.
       if (status.error && !status.user) throw new Error(status.error);
       select(status.user);
+      setLoading(false);
       if (!status.user) {
         setError('');
         if (manual) { notify(status.configured ? 'Sign in to sync AniList.' : 'AniList sign-in is not configured on this server.', { id: 'account-sync', duration: Infinity, action: { label: 'Open settings', onClick: () => window.location.assign('/settings/account') } }); settled = true; }
@@ -64,6 +65,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       }
       const account = status.user.id; const epoch = generation.current;
       const valid = () => epoch === generation.current && !stopping.current;
+      if (!profileChecked.current) {
+        profileChecked.current = true;
+        void apiRequest<{ user: User | null }>('/account', { headers: { 'X-Moewatch-Profile-Refresh': '1' } })
+          .then(profile => { if (valid() && profile.user?.id === account) select(profile.user); })
+          .catch(() => {});
+      }
       const headers = { 'Content-Type': 'application/json', 'X-Moewatch-Account': String(account), 'X-Moewatch-Metadata-Refresh': manual ? '1' : '0', 'X-Moewatch-Refresh': manual || Object.keys(current.current.pending).length ? '1' : '0' };
       const result = await apiRequest<{ entries: AccountEntry[] }>('/account/list', { headers });
       if (!valid()) return;
@@ -103,7 +110,7 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       const activeKey = owner.current ? key(owner.current.id) : guestKey;
       if (event.key !== activeKey || !event.newValue) return;
       generation.current++;
-      const incoming = owner.current ? readAccount(event.newValue) : { ...freshAccount(), library: readLibrary(event.newValue) };
+      const incoming = owner.current ? readAccount(event.newValue) : readGuest(event.newValue);
       current.current = incoming; setState(incoming);
     };
     window.addEventListener('storage', storage);
